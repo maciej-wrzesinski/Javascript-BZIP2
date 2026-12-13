@@ -11,7 +11,7 @@ var canScrollMore = 1;
 var isMobile = 0;
 
 $(window)
-    .load(function() {
+    .on('load', function() {
         setTimeout(
             function() {
                 $('#js-loader').fadeOut();
@@ -22,7 +22,7 @@ $(window)
         buttonsInit();
     });
 
-$().ready(function() {
+$(function() {
     //Pagination on mobile
     setMobile();
 
@@ -87,22 +87,22 @@ const triggerPageRotation = function () {
     var canScroll = 1;
 
     $('#inputarea')
-        .mouseover(function(){
+        .on('mouseenter', function(){
             canScroll = 0;
         })
-        .mouseout(function(){
+        .on('mouseleave', function(){
             canScroll = 1;
         });
 
     $('#outputarea')
-        .mouseover(function(){
+        .on('mouseenter', function(){
             canScroll = 0;
         })
-        .mouseout(function(){
+        .on('mouseleave', function(){
             canScroll = 1;
         });
 
-    $(window).bind('mousewheel', function(e) {
+    $(window).on('mousewheel', function(e) {
         if (canScroll === 1) {
             if (e.originalEvent.wheelDelta >= 0) {
                 forceScroll(1);
@@ -113,7 +113,7 @@ const triggerPageRotation = function () {
         }
     });
 
-    $(document).keydown(function(e) {
+    $(document).on('keydown', function(e) {
         if ($('#inputarea').prop('selectionStart') === 0 && $('#outputarea').prop('selectionStart') === 0) {
             switch(e.which) {
                 case 37: // left
@@ -146,7 +146,7 @@ const forceScroll = function (upordown) {
         $('.js-href').each(function (i) {
 
             if (i === pageCurrent - upordown && moved === 0) {
-                $(this).click();
+                $(this).trigger('click');
                 moved = 1;
             }
         });
@@ -245,7 +245,7 @@ const buttonsInit = function () {
 
 const countdownInit = function () {
 
-    $('footer').hover(function () {
+    $('footer').on('mouseenter', function () {
         $('#js-joke').css('animation', 'fade-in 0.5s ease-out forwards');
     });
     setInterval(countdownWork, 1, '#countdown');
@@ -277,7 +277,7 @@ const triggerCompression = function (bzip2) {
 
     $('#bzip2')
         .on('click', function(){
-            var text = $.trim($('#inputarea').val());
+            var text = $('#inputarea').val().trim();
             if (text !== '') {
                 if (isStringBase64(text))
                     $('#outputarea').val(bzip2.decompress(text));
@@ -291,17 +291,17 @@ const triggerCompression = function (bzip2) {
             }
         });
     $('#inputarea')
-        .focus(function() {
+        .on('focus', function() {
             if (this.value === this.defaultValue) {
                 this.value = '';
             }
         })
-        .blur(function() {
+        .on('blur', function() {
             if (this.value === '') {
                 this.value = this.defaultValue;
             }
         })
-        .bind('input propertychange', function() {
+        .on('input propertychange', function() {
             if (this.value !== '')
                 $('#bzip2').addClass('underline');
             else
