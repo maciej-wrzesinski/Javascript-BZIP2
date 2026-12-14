@@ -1,22 +1,19 @@
-﻿<!DOCTYPE html>
-<html>
+<!DOCTYPE html>
+<html lang="en">
     <head>
-
         <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="description" content="Compress and decompress text with a JavaScript implementation of the BZIP2 algorithm.">
+
+        <title>BZIP2 - Lossless Data Compression</title>
 
         <link href="https://fonts.googleapis.com/css?family=Montserrat|Roboto|Orbitron" rel="stylesheet">
-
-        <link rel="shortcut icon" type="image/png" href="./assets/img/favicon.png"/>
-        <link rel="stylesheet" href="./assets/css/bootstrap-5.3.9.min.css" type="text/css" />
-        <link rel="stylesheet" href="./assets/css/styles.css" type="text/css" />
-
-        <title>BZIP2</title>
-
+        <link rel="icon" type="image/png" href="./assets/img/favicon.png">
+        <link rel="stylesheet" href="./assets/css/bootstrap-5.3.9.min.css">
+        <link rel="stylesheet" href="./assets/css/styles.css">
     </head>
     <body>
-
-        <div id="js-loader" class="pre-wrapper">
+        <div id="js-loader" class="pre-wrapper" aria-hidden="true">
             <div class="pre-load logo-main">
                 <div class="anim-pre-load-logo-main">
                     BZIP<span class="color-yellow">2</span>
@@ -28,118 +25,151 @@
         </div>
 
         <header>
-
-            <nav class="navbar navbar-expand-lg navbar-dark">
-                <div class="col-3 col-sm-4 logo-main anim-post-load-logo-main">
+            <nav class="navbar navbar-expand-lg navbar-dark" aria-label="Main navigation">
+                <h1 class="col-3 col-sm-4 logo-main anim-post-load-logo-main">
                     BZIP<span class="color-yellow">2</span>
-                </div>
+                </h1>
                 <div class="col-7 col-sm-6 col-lg-4 logo-sub anim-post-load-logo-sub">
                     <div>Lossless Data Compression Algorithm</div>
                     <div class="d-none d-md-block">made with javascript</div>
                     <hr class="d-none d-md-block logo-hr anim-post-load-logo-hr">
                 </div>
 
-                <button id="burger" class="col-2 navbar-toggler" type="button">
-                    <span class="navbar-toggler-icon"></span>
+                <button
+                    id="burger"
+                    class="col-2 navbar-toggler"
+                    type="button"
+                    aria-label="Open navigation"
+                    aria-controls="mobile-menu"
+                    aria-expanded="false"
+                >
+                    <span class="navbar-toggler-icon" aria-hidden="true"></span>
                 </button>
 
                 <div id="menu" class="col-lg-4 collapse navbar-collapse anim-post-load-nav">
                     <ul class="navbar-nav">
-                        <li class="nav-item js-href clickable"><span class="numeric color-yellow">00.</span> Home <p class="hr"></p></li>
-                        <li class="nav-item js-href clickable"><span class="numeric color-yellow">01.</span> Description <p class="hr"></p></li>
-                        <li class="nav-item js-href clickable"><span class="numeric color-yellow">10.</span> GitHub <p class="hr"></p></li>
+                        <li class="nav-item">
+                            <a class="js-href clickable" href="#page0" aria-current="page">
+                                <span class="numeric color-yellow">00.</span> Home
+                                <span class="hr" aria-hidden="true"></span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="js-href clickable" href="#page1">
+                                <span class="numeric color-yellow">01.</span> Description
+                                <span class="hr" aria-hidden="true"></span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="js-href clickable" href="#page2">
+                                <span class="numeric color-yellow">10.</span> GitHub
+                                <span class="hr" aria-hidden="true"></span>
+                            </a>
+                        </li>
                     </ul>
                 </div>
             </nav>
 
-            <nav id="mobile-menu" class="d-lg-none">
+            <nav id="mobile-menu" class="d-lg-none" aria-label="Mobile navigation" aria-hidden="true" inert>
                 <div class="logo-main">
                     BZIP<span class="color-yellow">2</span>
                 </div>
 
                 <div>
                     <ul class="navbar-nav">
-                        <li class="nav-item js-mobile-href clickable" data-go="page0"><span class="numeric color-yellow">00.</span> Home </li>
-                        <li class="nav-item js-mobile-href clickable" data-go="page1"><span class="numeric color-yellow">01.</span> Description </li>
-                        <li class="nav-item js-mobile-href clickable" data-go="page2"><span class="numeric color-yellow">10.</span> GitHub </li>
+                        <li class="nav-item">
+                            <a class="js-mobile-href clickable" href="#page0" data-go="page0">
+                                <span class="numeric color-yellow">00.</span> Home
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="js-mobile-href clickable" href="#page1" data-go="page1">
+                                <span class="numeric color-yellow">01.</span> Description
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="js-mobile-href clickable" href="#page2" data-go="page2">
+                                <span class="numeric color-yellow">10.</span> GitHub
+                            </a>
+                        </li>
                     </ul>
                 </div>
             </nav>
-
         </header>
 
         <main>
             <div id="js-pages-wrapper">
-                <section id="page0" class="page-wrapper anim-post-load-page">
-
+                <section id="page0" class="page-wrapper anim-post-load-page" aria-labelledby="page0-title">
+                    <h2 id="page0-title" class="visually-hidden">Text compressor</h2>
                     <div class="page-container row">
-
                         <div class="col">
+                            <label class="visually-hidden" for="inputarea">Text to compress or compressed text to decompress</label>
+                            <textarea
+                                id="inputarea"
+                                title="Input text"
+                                placeholder="Here you can input a string..."
+                                aria-describedby="compression-status"
+                            ></textarea>
 
-                            <textarea title="inputarea" id="inputarea">Here you can input a string...</textarea>
+                            <br>
 
-                            <br />
-
-                            <span id="bzip2" class="button clickable">COMPRESS</span>
-
+                            <button id="bzip2" class="button clickable" type="button">COMPRESS</button>
                         </div>
 
                         <div class="col">
+                            <label class="visually-hidden" for="outputarea">Compression or decompression result</label>
+                            <textarea
+                                id="outputarea"
+                                title="Result"
+                                placeholder="Here you will see compressed result :)"
+                                aria-describedby="compression-status"
+                                readonly
+                            ></textarea>
 
-                            <textarea title="outputarea" id="outputarea">Here you will see compressed result :)</textarea>
-
-                            <br />
+                            <br>
 
                             <span class="button">Result</span>
-
                         </div>
-
                     </div>
-
+                    <p id="compression-status" class="visually-hidden" role="status" aria-live="polite"></p>
                 </section>
 
-                <section id="page1" class="page-wrapper anim-post-load-page">
-
+                <section id="page1" class="page-wrapper anim-post-load-page" aria-labelledby="page1-title">
+                    <h2 id="page1-title" class="visually-hidden">Description</h2>
                     <div class="page-container page-container-bigtext-justify">
-
-                            BZIP2 is a lossless data compression algorithm, it is available on a BSD based license.
-                            It uses Burrows-Wheelers transform into Move To Front ending with Huffmans algorithm.
-                            Similar to GZIP but slower. Has bigger compression rate in most cases.
-                            Original BZIP2 was developed by Julian Seward and this implementation is not the original.
-
+                        BZIP2 is a lossless data compression algorithm, it is available on a BSD based license.
+                        It uses Burrows-Wheelers transform into Move To Front ending with Huffmans algorithm.
+                        Similar to GZIP but slower. Has bigger compression rate in most cases.
+                        Original BZIP2 was developed by Julian Seward and this implementation is not the original.
                     </div>
-
                 </section>
 
-                <section id="page2" class="page-wrapper anim-post-load-page">
-
+                <section id="page2" class="page-wrapper anim-post-load-page" aria-labelledby="page2-title">
+                    <h2 id="page2-title" class="visually-hidden">GitHub</h2>
                     <div class="page-container page-container-bigtext-centered">
-
-                            You can look at more of my code at
-                            <br />
-                            <br />
-                            <a href="https://github.com/maciej-wrzesinski/" target="_blank">
-                                <figure>
-                                    <img src="assets/img/GitHub-Mark-Light-120px-plus.png" alt="GitHub" />
-                                </figure>
-                                <span class="smalltext underline">github.com/maciej-wrzesinski/</span>
-                            </a>
-                            <br />
-                            <br />
-                            I do mostly web related things
-
+                        You can look at more of my code at
+                        <br>
+                        <br>
+                        <a href="https://github.com/maciej-wrzesinski/" target="_blank" rel="noopener noreferrer">
+                            <figure>
+                                <img src="assets/img/GitHub-Mark-Light-120px-plus.png" alt="GitHub">
+                            </figure>
+                            <span class="smalltext underline">github.com/maciej-wrzesinski/</span>
+                        </a>
+                        <br>
+                        <br>
+                        I do mostly web related things
                     </div>
-
                 </section>
-
             </div>
 
-            <div class="mobile-overlay"></div>
-
+            <div class="mobile-overlay" aria-hidden="true"></div>
         </main>
 
         <footer class="d-none d-md-block anim-post-load-footer">
-            I am computing something very important... <span id="countdown">000000000000000000</span> ...Do not mind me<span id="js-joke">. Just kidding nothing interesting here :)</span>
+            I am computing something very important...
+            <span id="countdown">000000000000000000</span>
+            ...Do not mind me<span id="js-joke">. Just kidding nothing interesting here :)</span>
         </footer>
 
         <script src="./assets/js/jquery-4.1.0.min.js" defer></script>
@@ -147,8 +177,5 @@
         <script src="./assets/js/base64.min.js" defer></script>
         <script src="./assets/js/bzip2.js" defer></script>
         <script src="./assets/js/main.js" defer></script>
-
     </body>
 </html>
-
-

@@ -45,25 +45,58 @@ $(function() {
     //test
 
 
-    $('#burger').on('click', function () {
+    const closeMobileMenu = function () {
+        let moveFocus = $('#mobile-menu').has(document.activeElement).length > 0;
+        $('.mobile-overlay').animate({opacity:0}, 100, function () { $(this).css('display', ''); });
+        $('#mobile-menu')
+            .animate({'left':'-250px'}, 100)
+            .attr('aria-hidden', 'true')
+            .attr('inert', '');
+        $('#burger')
+            .attr('aria-expanded', 'false')
+            .attr('aria-label', 'Open navigation');
+        if (moveFocus) {
+            $('#burger').trigger('focus');
+        }
+    };
+
+    const openMobileMenu = function () {
         $('.mobile-overlay').css('display', 'block').animate({opacity:1}, 100);
-        $('#mobile-menu').animate({'left':'0px'}, 100);
+        $('#mobile-menu').animate({'left':'0px'}, 100, function () {
+            $(this).find('.js-mobile-href').first().trigger('focus');
+        }).attr('aria-hidden', 'false').removeAttr('inert');
+        $('#burger')
+            .attr('aria-expanded', 'true')
+            .attr('aria-label', 'Close navigation');
+    };
+
+    $('#burger').on('click', function () {
+        if ($(this).attr('aria-expanded') === 'true') {
+            closeMobileMenu();
+        }
+        else {
+            openMobileMenu();
+        }
     });
     $('.mobile-overlay').on('click', function () {
-        $(this).animate({opacity:0}, 100, function () { $(this).css('display', ''); });
-        $('#mobile-menu').animate({'left':'-250px'}, 100);
+        closeMobileMenu();
+        $('#burger').trigger('focus');
     });
     $('#mobile-menu').on('click', function () {
-        $('.mobile-overlay').animate({opacity:0}, 100, function () { $('.mobile-overlay').css('display', ''); });
-        $(this).animate({'left':'-250px'}, 100);
+        closeMobileMenu();
     });
-    $('#mobile-menu').on('click', function () {
-        $('.mobile-overlay').animate({opacity:0}, 100, function () { $('.mobile-overlay').css('display', ''); });
-        $(this).animate({'left':'-250px'}, 100);
-    });
-    $('.js-mobile-href').on('click', function () {
+    $('.js-mobile-href').on('click', function (event) {
+        event.preventDefault();
         var id = $(this).data("go");
+        $('.js-mobile-href').removeAttr('aria-current');
+        $(this).attr('aria-current', 'page');
         $("html, body").animate({ scrollTop: $("#" + id).offset().top }, 500);
+    });
+    $(document).on('keydown', function (event) {
+        if (event.key === 'Escape' && $('#burger').attr('aria-expanded') === 'true') {
+            closeMobileMenu();
+            $('#burger').trigger('focus');
+        }
     });
 
 });
@@ -206,19 +239,26 @@ const buttonsInit = function () {
         .each(function(i) {
 
             if(i === 0)
-                $(this).children('p').addClass('underline').fadeIn();
+                $(this).children('.hr').addClass('underline').fadeIn();
 
             else
-                $(this).children('p').addClass('underline').fadeOut();
+                $(this).children('.hr').addClass('underline').fadeOut();
         })
     //Make every button clickable
         .each(function(i) {
 
-            $(this).on('click', function(){
+            $(this).on('click', function(event){
+                event.preventDefault();
 
                 if( pageCurrent !== i) {
-                    $('.js-href').children('p').fadeOut();
-                    $(this).children('p').fadeIn();
+                    $('.js-href')
+                        .removeAttr('aria-current')
+                        .children('.hr')
+                        .fadeOut();
+                    $(this)
+                        .attr('aria-current', 'page')
+                        .children('.hr')
+                        .fadeIn();
                 }
 
                 while(pageCurrent !== i) {
@@ -279,37 +319,31 @@ const triggerCompression = function (bzip2) {
         .on('click', function(){
             var text = $('#inputarea').val().trim();
             if (text !== '') {
-                if (isStringBase64(text))
+                if (isStringBase64(text)) {
                     $('#outputarea').val(bzip2.decompress(text));
+                    $('#compression-status').text('Decompression complete.');
+                }
                 else
                     try {
                         $('#outputarea').val(bzip2.compress(text));
+                        $('#compression-status').text('Compression complete.');
                     }
                     catch (e) {
                         $('#outputarea').val('Something went wrong! You probably tried to decompress an invalid base64 string');
+                        $('#compression-status').text('Compression failed.');
                     }
             }
         });
     $('#inputarea')
-        .on('focus', function() {
-            if (this.value === this.defaultValue) {
-                this.value = '';
-            }
-        })
-        .on('blur', function() {
-            if (this.value === '') {
-                this.value = this.defaultValue;
-            }
-        })
         .on('input propertychange', function() {
             if (this.value !== '')
                 $('#bzip2').addClass('underline');
             else
                 $('#bzip2').removeClass('underline');
             if (isStringBase64(this.value) && this.value !== '')
-                $('#bzip2').text('decompress');
+                $('#bzip2').text('decompress').attr('aria-label', 'Decompress input');
             else
-                $('#bzip2').text('compress');
+                $('#bzip2').text('compress').attr('aria-label', 'Compress input');
         });
 
 };
