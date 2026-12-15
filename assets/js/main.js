@@ -350,7 +350,7 @@ const triggerCompression = function (bzip2) {
 
 const isStringBase64 = function (string) {
     try {
-        return Base64.encode(Base64.decode(string)) === string;
+        return btoa(atob(string)) === string;
     }
     catch (e) {
         return false;
