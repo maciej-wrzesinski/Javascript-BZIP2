@@ -1,358 +1,257 @@
-
 /* Page related things */
 
-var pageArray = [];
-var pagePosition = [];
-var pageCurrent = 0;
-var pageWidth = 0;
+class Bzip2App {
+    constructor() {
+        this.bzip2 = new BZIP2();
+        this.controller = new AbortController();
+        this.pageCurrent = 0;
+        this.lastPageChange = 0;
+        this.loaderTimer = 0;
+        this.operationTimer = 0;
+        this.countdownFrame = 0;
+        this.isDesktop = false;
 
-var canScrollMore = 1;
+        this.loader = document.querySelector('#js-loader');
+        this.header = document.querySelector('header');
+        this.footer = document.querySelector('footer');
+        this.pagesWrapper = document.querySelector('#js-pages-wrapper');
+        this.pages = Array.from(document.querySelectorAll('.page-wrapper'));
+        this.desktopLinks = Array.from(document.querySelectorAll('.js-href'));
+        this.mobileLinks = Array.from(document.querySelectorAll('.js-mobile-href'));
+        this.burger = document.querySelector('#burger');
+        this.mobileMenu = document.querySelector('#mobile-menu');
+        this.overlay = document.querySelector('.mobile-overlay');
+        this.input = document.querySelector('#inputarea');
+        this.output = document.querySelector('#outputarea');
+        this.operationButton = document.querySelector('#bzip2');
+        this.status = document.querySelector('#compression-status');
+        this.countdown = document.querySelector('#countdown');
+        this.joke = document.querySelector('#js-joke');
+        this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-var isMobile = 0;
+        this.bindEvents();
+        this.updateLayout();
+        this.setActiveDesktopLink(this.desktopLinks[0]);
+        this.updateOperation();
+        this.startLoader();
+        this.startCountdown();
+    }
 
-$(window)
-    .on('load', function() {
-        setTimeout(
-            function() {
-                $('#js-loader').fadeOut();
-            }, 2000);
-    })
-    .on('resize', function(){
-        setMobile();
-        buttonsInit();
-    });
+    bindEvents() {
+        let options = {signal: this.controller.signal};
 
-$(function() {
-    //Pagination on mobile
-    setMobile();
+        window.addEventListener('resize', () => this.updateLayout(), options);
+        window.addEventListener('wheel', event => this.handleWheel(event), {passive: true, signal: this.controller.signal});
+        window.addEventListener('pagehide', () => this.destroy(), {once: true, signal: this.controller.signal});
+        document.addEventListener('keydown', event => this.handleKeyboard(event), options);
 
-    //Initialize pages
-    buttonsInit();
+        this.desktopLinks.forEach((link, index) => {
+            link.addEventListener('click', event => this.handlePageClick(event, index), options);
+        });
+        this.mobileLinks.forEach(link => {
+            link.addEventListener('click', event => this.handleMobileLink(event), options);
+        });
 
-    //Little counter on footer
-    countdownInit();
+        this.burger.addEventListener('click', () => this.toggleMobileMenu(), options);
+        this.overlay.addEventListener('click', () => this.closeMobileMenu(), options);
+        this.input.addEventListener('input', () => this.updateOperation(), options);
+        this.operationButton.addEventListener('click', () => this.runOperation(), options);
+        this.footer.addEventListener('mouseenter', () => this.joke.style.animation = 'fade-in 0.5s ease-out forwards', options);
+    }
 
-    //Work out the scrolling and arrows
-    triggerPageRotation();
+    updateLayout() {
+        this.isDesktop = window.innerWidth > 991 && window.innerHeight > 630;
+        let height = window.innerHeight - this.header.offsetHeight - this.footer.offsetHeight;
+        let pageHeight = Math.max(height, 500);
 
-    //turn off all animations after x seconds so the resize works fine
+        this.pagesWrapper.classList.toggle('is-slider', this.isDesktop);
+        this.pagesWrapper.style.width = this.isDesktop ? this.pages.length * 100 + '%' : '';
+        this.pagesWrapper.style.display = this.isDesktop ? 'flex' : '';
+        this.pagesWrapper.style.transform = this.isDesktop ? this.getTrackTransform() : '';
 
-    //BZIP2 work work work
-    let bzip2 = new BZIP2();
-    triggerCompression(bzip2);
+        this.pages.forEach(page => {
+            page.style.width = this.isDesktop ? 100 / this.pages.length + '%' : '';
+            page.style.height = pageHeight + 'px';
+        });
 
+        if (this.isDesktop)
+            this.closeMobileMenu(false);
+    }
 
-    //test
+    handlePageClick(event, index) {
+        if (!this.isDesktop)
+            return;
 
-
-    const closeMobileMenu = function () {
-        let moveFocus = $('#mobile-menu').has(document.activeElement).length > 0;
-        $('.mobile-overlay').animate({opacity:0}, 100, function () { $(this).css('display', ''); });
-        $('#mobile-menu')
-            .animate({'left':'-250px'}, 100)
-            .attr('aria-hidden', 'true')
-            .attr('inert', '');
-        $('#burger')
-            .attr('aria-expanded', 'false')
-            .attr('aria-label', 'Open navigation');
-        if (moveFocus) {
-            $('#burger').trigger('focus');
-        }
-    };
-
-    const openMobileMenu = function () {
-        $('.mobile-overlay').css('display', 'block').animate({opacity:1}, 100);
-        $('#mobile-menu').animate({'left':'0px'}, 100, function () {
-            $(this).find('.js-mobile-href').first().trigger('focus');
-        }).attr('aria-hidden', 'false').removeAttr('inert');
-        $('#burger')
-            .attr('aria-expanded', 'true')
-            .attr('aria-label', 'Close navigation');
-    };
-
-    $('#burger').on('click', function () {
-        if ($(this).attr('aria-expanded') === 'true') {
-            closeMobileMenu();
-        }
-        else {
-            openMobileMenu();
-        }
-    });
-    $('.mobile-overlay').on('click', function () {
-        closeMobileMenu();
-        $('#burger').trigger('focus');
-    });
-    $('#mobile-menu').on('click', function () {
-        closeMobileMenu();
-    });
-    $('.js-mobile-href').on('click', function (event) {
         event.preventDefault();
-        var id = $(this).data("go");
-        $('.js-mobile-href').removeAttr('aria-current');
-        $(this).attr('aria-current', 'page');
-        $("html, body").animate({ scrollTop: $("#" + id).offset().top }, 500);
-    });
-    $(document).on('keydown', function (event) {
-        if (event.key === 'Escape' && $('#burger').attr('aria-expanded') === 'true') {
-            closeMobileMenu();
-            $('#burger').trigger('focus');
+        this.showPage(index);
+    }
+
+    handleMobileLink(event) {
+        this.setActiveMobileLink(event.currentTarget);
+        this.closeMobileMenu(false);
+    }
+
+    handleWheel(event) {
+        if (!this.isDesktop || this.isEditable(event.target) || Math.abs(event.deltaY) < 1)
+            return;
+
+        let now = Date.now();
+        if (now - this.lastPageChange < 250)
+            return;
+
+        this.lastPageChange = now;
+        this.showPage(this.pageCurrent + (event.deltaY > 0 ? 1 : -1));
+    }
+
+    handleKeyboard(event) {
+        if (event.key === 'Escape' && this.isMenuOpen()) {
+            this.closeMobileMenu();
+            return;
         }
-    });
 
-});
+        if (!this.isDesktop || this.isEditable(event.target))
+            return;
 
-const setMobile = function () {
-    if ($(window).width() <= 991 || $(window).height() <= 630) {
-        isMobile = 1;
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            this.showPage(this.pageCurrent - 1);
+        }
+        else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+            event.preventDefault();
+            this.showPage(this.pageCurrent + 1);
+        }
     }
-    else {
-        isMobile = 0;
+
+    isEditable(target) {
+        return target instanceof Element &&
+            target.closest('input, textarea, select, [contenteditable="true"]') !== null;
     }
 
-    //set the mobile page height to just right
-    let height = $(window).height()-$('footer').height()-$('nav').height();
-    height = height < 500 ? 500 : height;
-    $('.page-wrapper').css('height', height);
+    showPage(index) {
+        this.pageCurrent = Math.max(0, Math.min(index, this.pages.length - 1));
+        this.pagesWrapper.style.transform = this.getTrackTransform();
+        this.setActiveDesktopLink(this.desktopLinks[this.pageCurrent]);
+    }
+
+    getTrackTransform() {
+        return 'translateX(-' + this.pageCurrent * 100 / this.pages.length + '%)';
+    }
+
+    setActiveDesktopLink(activeLink) {
+        this.desktopLinks.forEach(link => {
+            link.removeAttribute('aria-current');
+            link.querySelector('.hr').classList.remove('underline');
+            link.querySelector('.hr').style.display = 'none';
+        });
+
+        activeLink.setAttribute('aria-current', 'page');
+        activeLink.querySelector('.hr').classList.add('underline');
+        activeLink.querySelector('.hr').style.display = '';
+    }
+
+    setActiveMobileLink(activeLink) {
+        this.mobileLinks.forEach(link => link.removeAttribute('aria-current'));
+        activeLink.setAttribute('aria-current', 'page');
+    }
+
+    toggleMobileMenu() {
+        if (this.isMenuOpen())
+            this.closeMobileMenu();
+        else
+            this.openMobileMenu();
+    }
+
+    isMenuOpen() {
+        return this.burger.getAttribute('aria-expanded') === 'true';
+    }
+
+    openMobileMenu() {
+        this.mobileMenu.classList.add('is-open');
+        this.overlay.classList.add('is-open');
+        this.mobileMenu.removeAttribute('inert');
+        this.mobileMenu.setAttribute('aria-hidden', 'false');
+        this.burger.setAttribute('aria-expanded', 'true');
+        this.burger.setAttribute('aria-label', 'Close navigation');
+        this.mobileLinks[0].focus();
+    }
+
+    closeMobileMenu(restoreFocus = true) {
+        let moveFocus = restoreFocus && this.mobileMenu.contains(document.activeElement);
+
+        this.mobileMenu.classList.remove('is-open');
+        this.overlay.classList.remove('is-open');
+        this.mobileMenu.setAttribute('aria-hidden', 'true');
+        this.mobileMenu.setAttribute('inert', '');
+        this.burger.setAttribute('aria-expanded', 'false');
+        this.burger.setAttribute('aria-label', 'Open navigation');
+
+        if (moveFocus)
+            this.burger.focus();
+    }
+
+    updateOperation() {
+        let hasInput = this.input.value.length > 0;
+        let decompress = this.bzip2.isPayload(this.input.value);
+
+        this.operationButton.disabled = !hasInput;
+        this.operationButton.textContent = decompress ? 'DECOMPRESS' : 'COMPRESS';
+        this.operationButton.setAttribute('aria-label', decompress ? 'Decompress input' : 'Compress input');
+        this.operationButton.classList.toggle('underline', hasInput);
+    }
+
+    runOperation() {
+        let text = this.input.value;
+        let decompress = this.bzip2.isPayload(text);
+
+        this.operationButton.disabled = true;
+        this.operationButton.setAttribute('aria-busy', 'true');
+        this.operationButton.textContent = decompress ? 'DECOMPRESSING...' : 'COMPRESSING...';
+
+        this.operationTimer = window.setTimeout(() => {
+            try {
+                this.output.value = decompress ? this.bzip2.decompress(text) : this.bzip2.compress(text);
+                this.status.textContent = decompress ? 'Decompression complete.' : 'Compression complete.';
+            }
+            catch (error) {
+                this.output.value = error instanceof Error ? error.message : 'Operation failed.';
+                this.status.textContent = 'Operation failed: ' + this.output.value;
+            }
+            finally {
+                this.operationButton.removeAttribute('aria-busy');
+                this.updateOperation();
+            }
+        }, 0);
+    }
+
+    startLoader() {
+        document.body.classList.toggle('reduced-motion', this.reducedMotion.matches);
+        this.loader.hidden = this.reducedMotion.matches;
+
+        if (!this.reducedMotion.matches) {
+            this.loaderTimer = window.setTimeout(() => {
+                this.loader.classList.add('is-hidden');
+            }, 2000);
+        }
+    }
+
+    startCountdown() {
+        let update = () => {
+            let value = parseInt(this.countdown.textContent, 2) - 1;
+            this.countdown.textContent = (
+                value < 0 ? '1111111111111111111' : value.toString(2).padStart(19, '0')
+            );
+            this.countdownFrame = window.requestAnimationFrame(update);
+        };
+
+        this.countdownFrame = window.requestAnimationFrame(update);
+    }
+
+    destroy() {
+        this.controller.abort();
+        window.clearTimeout(this.loaderTimer);
+        window.clearTimeout(this.operationTimer);
+        window.cancelAnimationFrame(this.countdownFrame);
+    }
 }
 
-const triggerPageRotation = function () {
-
-    var canScroll = 1;
-
-    $('#inputarea')
-        .on('mouseenter', function(){
-            canScroll = 0;
-        })
-        .on('mouseleave', function(){
-            canScroll = 1;
-        });
-
-    $('#outputarea')
-        .on('mouseenter', function(){
-            canScroll = 0;
-        })
-        .on('mouseleave', function(){
-            canScroll = 1;
-        });
-
-    $(window).on('mousewheel', function(e) {
-        if (canScroll === 1) {
-            if (e.originalEvent.wheelDelta >= 0) {
-                forceScroll(1);
-            }
-            else {
-                forceScroll(-1);
-            }
-        }
-    });
-
-    $(document).on('keydown', function(e) {
-        if ($('#inputarea').prop('selectionStart') === 0 && $('#outputarea').prop('selectionStart') === 0) {
-            switch(e.which) {
-                case 37: // left
-                    forceScroll(1);
-                    break;
-
-                case 38: // up
-                    forceScroll(1);
-                    break;
-
-                case 39: // right
-                    forceScroll(-1);
-                    break;
-
-                case 40: // down
-                    forceScroll(-1);
-                    break;
-
-                default: return; // exit this handler for other keys
-            }
-            e.preventDefault(); // prevent the default action (scroll / move caret)
-        }
-    });
-};
-
-const forceScroll = function (upordown) {
-    let moved = 0;
-    if (canScrollMore === 1) {
-        canScrollMore = 0;
-        $('.js-href').each(function (i) {
-
-            if (i === pageCurrent - upordown && moved === 0) {
-                $(this).trigger('click');
-                moved = 1;
-            }
-        });
-        setTimeout(function () {
-            canScrollMore = 1;
-        }, 250);
-    }
-};
-
-const updatePages = function () {
-    $('.page-wrapper').each(function(i) {
-        if (isMobile === 0)
-            $(pageArray[i]).css('transform', 'translateX(' + pagePosition[i] + '%)');
-        else
-            $(pageArray[i]).css('transform', '');
-    });
-};
-
-const buttonsInit = function () {
-    //reset the scroll so the pagination works always when resized
-    pageCurrent = 0;
-
-    $('.page-wrapper')
-    //count pages
-        .each(function(i) {
-
-            if (isMobile === 0) {
-                $('#js-pages-wrapper').css('width', 100 * (i + 1) + '%');
-                pageWidth = 100 / (i + 1);
-            }
-            else {
-                $('#js-pages-wrapper').css('width', '');
-            }
-        })
-    //and transform them
-        .each(function(i) {
-
-            pageArray[i] = '#page' + i;
-            pagePosition[i] = 100 * i;
-
-            if (isMobile === 0) {
-                $(pageArray[i])
-                    .css('transform', 'translateX(' + pagePosition[i] + '%)')
-                    .css('width', pageWidth + '%')
-                    .css('float', 'left');
-            }
-            else {
-                $(pageArray[i])
-                    .css('transform', '')
-                    .css('width', '')
-                    .css('float', '');
-            }
-        });
-
-    $('.js-href')
-    //Make first one already highlighted on start
-        .each(function(i) {
-
-            if(i === 0)
-                $(this).children('.hr').addClass('underline').fadeIn();
-
-            else
-                $(this).children('.hr').addClass('underline').fadeOut();
-        })
-    //Make every button clickable
-        .each(function(i) {
-
-            $(this).on('click', function(event){
-                event.preventDefault();
-
-                if( pageCurrent !== i) {
-                    $('.js-href')
-                        .removeAttr('aria-current')
-                        .children('.hr')
-                        .fadeOut();
-                    $(this)
-                        .attr('aria-current', 'page')
-                        .children('.hr')
-                        .fadeIn();
-                }
-
-                while(pageCurrent !== i) {
-                    if(pageCurrent > i) {//odejmujemy
-                        $('.page-wrapper').each(function (i, obj) {
-                            pagePosition[i] += 200;
-                        });
-                        updatePages();
-                        pageCurrent--;
-                    }
-                    else if(pageCurrent < i) {//dodajemy
-                        $('.page-wrapper').each(function (i, obj) {
-                            pagePosition[i] -= 200;
-                        });
-                        updatePages();
-                        pageCurrent++;
-                    }
-                }
-
-
-            });
-        });
-};
-
-const countdownInit = function () {
-
-    $('footer').on('mouseenter', function () {
-        $('#js-joke').css('animation', 'fade-in 0.5s ease-out forwards');
-    });
-    setInterval(countdownWork, 1, '#countdown');
-};
-
-const countdownWork = function (cssClass) {
-
-    let countdownID = $(cssClass);
-    let countdownContent = countdownID.text().toString();
-
-    countdownContent = parseInt(countdownContent, 2);
-    countdownContent = (countdownContent - 1).toString(2);
-
-    //reset when countdown ends
-    if(countdownContent < 0){
-        countdownID.text('1111111111111111111');
-        return;
-    }
-
-    //add leading zeros for prettiness
-    while(countdownContent.length < 19) {
-        countdownContent = '0' + countdownContent;
-    }
-
-    countdownID.text(countdownContent);
-};
-
-const triggerCompression = function (bzip2) {
-
-    $('#bzip2')
-        .on('click', function(){
-            var text = $('#inputarea').val().trim();
-            if (text !== '') {
-                if (isStringBase64(text)) {
-                    $('#outputarea').val(bzip2.decompress(text));
-                    $('#compression-status').text('Decompression complete.');
-                }
-                else
-                    try {
-                        $('#outputarea').val(bzip2.compress(text));
-                        $('#compression-status').text('Compression complete.');
-                    }
-                    catch (e) {
-                        $('#outputarea').val('Something went wrong! You probably tried to decompress an invalid base64 string');
-                        $('#compression-status').text('Compression failed.');
-                    }
-            }
-        });
-    $('#inputarea')
-        .on('input propertychange', function() {
-            if (this.value !== '')
-                $('#bzip2').addClass('underline');
-            else
-                $('#bzip2').removeClass('underline');
-            if (isStringBase64(this.value) && this.value !== '')
-                $('#bzip2').text('decompress').attr('aria-label', 'Decompress input');
-            else
-                $('#bzip2').text('compress').attr('aria-label', 'Compress input');
-        });
-
-};
-
-const isStringBase64 = function (string) {
-    try {
-        return btoa(atob(string)) === string;
-    }
-    catch (e) {
-        return false;
-    }
-};
+new Bzip2App();

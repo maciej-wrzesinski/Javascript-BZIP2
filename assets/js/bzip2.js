@@ -32,6 +32,29 @@ class BZIP2 {
         return new TextDecoder('utf-8', {fatal: true}).decode(bytes);
     }
 
+    isPayload(payload) {
+        if (typeof payload !== 'string' || payload.length === 0)
+            return false;
+
+        let bytes;
+        try {
+            bytes = this.fromBase64(payload);
+        }
+        catch (error) {
+            return false;
+        }
+
+        if (bytes.length < BZIP2.marker.length)
+            return false;
+
+        for (let i = 0; i < BZIP2.marker.length; i++) {
+            if (bytes[i] !== BZIP2.marker[i])
+                return false;
+        }
+
+        return true;
+    }
+
     doBurrowsWheelerTransform(bytes) {
         let indices = Array.from({length: bytes.length}, function (value, index) {
             return index;
@@ -166,18 +189,7 @@ class BZIP2 {
 
         this.setCodeLengths(nodes[0], 0, lengths);
         let codes = this.createCanonicalCodes(lengths);
-        let writer = new BitWriter();
-
-        for (let byte of bytes) {
-            let code = codes[byte];
-            writer.write(code.value, code.length);
-        }
-
-        return {
-            lengths: lengths,
-            bitLength: writer.length,
-            bits: writer.toBytes()
-        };
+        return this.encodeBits(bytes, codes, lengths);
     }
 
     undoHuffman(huffman) {
@@ -191,35 +203,7 @@ class BZIP2 {
                 decoder.push({symbol: symbol, value: codes[symbol].value, length: codes[symbol].length});
         }
 
-        let output = new Uint8Array(huffman.symbolCount);
-        let reader = new BitReader(huffman.bits, huffman.bitLength);
-        let value = 0;
-        let length = 0;
-        let count = 0;
-
-        while (reader.hasBits() && count < output.length) {
-            value = value * 2 + reader.read();
-            length++;
-
-            let symbol = -1;
-            for (let entry of decoder) {
-                if (entry.length === length && entry.value === value) {
-                    symbol = entry.symbol;
-                    break;
-                }
-            }
-
-            if (symbol >= 0) {
-                output[count++] = symbol;
-                value = 0;
-                length = 0;
-            }
-        }
-
-        if (count !== output.length || reader.hasBits() || value !== 0 || length !== 0)
-            throw new Error('Invalid Huffman data.');
-
-        return output;
+        return this.decodeBits(huffman, decoder);
     }
 
     setCodeLengths(node, depth, lengths) {
@@ -257,6 +241,71 @@ class BZIP2 {
         }
 
         return codes;
+    }
+
+    encodeBits(bytes, codes, lengths) {
+        let output = [];
+        let bitLength = 0;
+        let byte = 0;
+        let offset = 0;
+
+        for (let symbol of bytes) {
+            let code = codes[symbol];
+            for (let bit = code.length - 1; bit >= 0; bit--) {
+                byte = byte * 2 + ((code.value >>> bit) & 1);
+                offset++;
+                bitLength++;
+                if (offset === 8) {
+                    output.push(byte);
+                    byte = 0;
+                    offset = 0;
+                }
+            }
+        }
+
+        if (offset > 0)
+            output.push(byte << (8 - offset));
+
+        return {
+            lengths: lengths,
+            bitLength: bitLength,
+            bits: new Uint8Array(output)
+        };
+    }
+
+    decodeBits(huffman, decoder) {
+        let output = new Uint8Array(huffman.symbolCount);
+        let position = 0;
+        let value = 0;
+        let length = 0;
+        let count = 0;
+
+        while (position < huffman.bitLength && count < output.length) {
+            let byte = huffman.bits[Math.floor(position / 8)];
+            let bit = 7 - position % 8;
+            value = value * 2 + (byte >>> bit & 1);
+            position++;
+            length++;
+
+            let symbol = -1;
+            for (let entry of decoder) {
+                if (entry.length === length && entry.value === value) {
+                    symbol = entry.symbol;
+                    break;
+                }
+            }
+
+            if (symbol >= 0) {
+                output[count++] = symbol;
+                value = 0;
+                length = 0;
+            }
+        }
+
+        if (count !== output.length || position < huffman.bitLength || value !== 0 || length !== 0)
+            throw new Error('Invalid Huffman data.');
+
+        return output;
     }
 
     createPayload(originalLength, primaryIndex, huffman) {
@@ -388,52 +437,5 @@ class BZIP2 {
             bytes[offset + 2] * 65536 +
             bytes[offset + 3] * 16777216
         ) >>> 0;
-    }
-}
-
-class BitWriter {
-    constructor() {
-        this.bytes = [];
-        this.length = 0;
-        this.byte = 0;
-        this.offset = 0;
-    }
-
-    write(value, length) {
-        for (let bit = length - 1; bit >= 0; bit--) {
-            this.byte = this.byte * 2 + ((value >>> bit) & 1);
-            this.offset++;
-            this.length++;
-            if (this.offset === 8) {
-                this.bytes.push(this.byte);
-                this.byte = 0;
-                this.offset = 0;
-            }
-        }
-    }
-
-    toBytes() {
-        if (this.offset > 0)
-            this.bytes.push(this.byte << (8 - this.offset));
-        return new Uint8Array(this.bytes);
-    }
-}
-
-class BitReader {
-    constructor(bytes, length) {
-        this.bytes = bytes;
-        this.length = length;
-        this.position = 0;
-    }
-
-    hasBits() {
-        return this.position < this.length;
-    }
-
-    read() {
-        let byte = this.bytes[Math.floor(this.position / 8)];
-        let bit = 7 - this.position % 8;
-        this.position++;
-        return byte >>> bit & 1;
     }
 }
