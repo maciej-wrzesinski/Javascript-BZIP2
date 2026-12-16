@@ -58,6 +58,9 @@ ul {
   width: 100%;
   height: 500px;
 }
+#js-pages-wrapper.is-slider {
+  transition: transform 0.4s;
+}
 .page-container {
   width: 100%;
   margin: 50px 0 auto;
@@ -122,16 +125,28 @@ nav
   left: -250px;
   z-index: 9999;
   background: #353535;
+  transition: left 0.1s;
+}
+#mobile-menu.is-open {
+  left: 0;
 }
 .mobile-overlay {
-  display: none;
+  display: block;
   opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
   top: 0;
   position: fixed;
   width: 100vw;
   height: 100vh;
   background: rgba(0, 0, 0, 0.5);
   z-index: 9998;
+  transition: opacity 0.1s;
+}
+.mobile-overlay.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 /*
 Logo stuff
@@ -193,6 +208,12 @@ Pre-loader Post-loader stuff
   right: 0;
   z-index: 999;
   background: #1C1C1B;
+  transition: opacity 0.2s;
+}
+.pre-wrapper.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 .pre-load {
   position: absolute;
@@ -238,6 +259,45 @@ Pre-loader Post-loader stuff
   animation-delay: 3s;
   transition: transform 0.4s;
   opacity: 0;
+}
+.reduced-motion .anim-pre-load-logo-main,
+.reduced-motion .anim-pre-load-logo-sub,
+.reduced-motion .anim-post-load-logo-main,
+.reduced-motion .anim-post-load-logo-sub,
+.reduced-motion .anim-post-load-nav,
+.reduced-motion .anim-post-load-footer,
+.reduced-motion .anim-post-load-logo-hr,
+.reduced-motion .anim-post-load-page {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+.reduced-motion #js-pages-wrapper,
+.reduced-motion #mobile-menu,
+.reduced-motion .mobile-overlay {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim-pre-load-logo-main,
+  .anim-pre-load-logo-sub,
+  .anim-post-load-logo-main,
+  .anim-post-load-logo-sub,
+  .anim-post-load-nav,
+  .anim-post-load-footer,
+  .anim-post-load-logo-hr,
+  .anim-post-load-page {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .pre-wrapper {
+    display: none;
+  }
+  #js-pages-wrapper,
+  #mobile-menu,
+  .mobile-overlay {
+    transition: none;
+  }
 }
 @keyframes on-and-off {
   0% {
