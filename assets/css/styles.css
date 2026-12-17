@@ -5,7 +5,7 @@ body {
   font-family: 'Roboto', sans-serif;
   font-size: 20px;
   background-color: #1C1C1B;
-  overflow-x: hidden;
+  overflow-x: clip;
   color: #FEFCFF;
 }
 footer {
@@ -55,11 +55,21 @@ ul {
   margin-bottom: 25px;
 }
 #burger {
+  position: relative;
+  z-index: 10000;
   border: none;
+  padding: 0;
   font-size: 30px;
   outline: none;
   min-width: 44px;
   min-height: 44px;
+}
+#burger .navbar-toggler-icon {
+  width: 24px;
+  height: 24px;
+}
+main {
+  overflow-x: clip;
 }
 #js-pages-wrapper {
   width: 100%;
@@ -68,6 +78,7 @@ ul {
   width: 100%;
   min-height: max(500px, calc(100vh - 95px - 50px));
   min-height: max(500px, calc(100dvh - 95px - 50px));
+  display: flow-root;
 }
 .page-container {
   width: 100%;
@@ -178,7 +189,7 @@ nav
 Logo stuff
  */
 .logo-main {
-  font-size: clamp(32px, 7vw, 100px);
+  font-size: clamp(24px, 7vw, 100px);
   user-select: none;
   height: 100px;
   margin: 0;
@@ -373,6 +384,25 @@ responsive
     width: 33.33333333%;
   }
 }
+@media (max-width: 991px) {
+  header > nav.navbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 44px;
+    align-items: center;
+    width: 100%;
+  }
+  header > nav.navbar > .logo-main,
+  header > nav.navbar > .logo-sub {
+    width: 100%;
+    max-width: none;
+  }
+  header > nav.navbar > #burger {
+    width: 44px;
+  }
+  header > nav.navbar > .logo-sub {
+    line-height: 1.5;
+  }
+}
 @media (max-width: 991px), (max-height: 630px) {
   .page-container {
     padding: 30px 5%;
@@ -406,6 +436,9 @@ responsive
 @media (max-height: 630px) {
   body {
     overflow-y: auto;
+  }
+  footer {
+    position: static;
   }
   .page-wrapper {
     min-height: 500px;
