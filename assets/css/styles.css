@@ -34,6 +34,11 @@ a:hover {
   color: #FEFCFF;
   text-decoration: none;
 }
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid #FFF000;
+  outline-offset: 4px;
+}
 ul {
   padding: 0;
   margin: 0;
@@ -53,26 +58,23 @@ ul {
   border: none;
   font-size: 30px;
   outline: none;
+  min-width: 44px;
+  min-height: 44px;
+}
+#js-pages-wrapper {
+  width: 100%;
 }
 .page-wrapper {
   width: 100%;
-  height: 500px;
-}
-#js-pages-wrapper.is-slider {
-  transition: transform 0.4s;
+  min-height: max(500px, calc(100vh - 95px - 50px));
+  min-height: max(500px, calc(100dvh - 95px - 50px));
 }
 .page-container {
   width: 100%;
   margin: 50px 0 auto;
-  padding: 40px 10%;
+  padding: 40px clamp(5%, 10vw, 10%);
   text-align: center;
   font-size: 30px;
-}
-@media (max-width: 767.98px) {
-  .page-container-bigtext-justify {
-    font-size: 20px !important;
-    text-align: justify !important;
-  }
 }
 .smalltext {
   font-size: 15px;
@@ -98,14 +100,30 @@ textarea {
   resize: none;
   font-family: 'Roboto', sans-serif;
   font-size: 15px;
-  width: 50%;
+  width: min(50%, 500px);
   height: 320px;
+}
+textarea:focus-visible {
+  outline: 2px solid #FFF000;
+  outline-offset: 4px;
+  outline-offset: 2px;
 }
 .button {
   text-transform: uppercase;
-  font-size: 23px;
-  margin: 20px !important;
+  font-size: 20px;
+  margin: 20px;
   display: inline-block;
+}
+button.button {
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+}
+button.button:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 /*
 nav
@@ -117,9 +135,11 @@ nav
 #mobile-menu {
   display: block;
   opacity: 1;
-  min-width: 250px;
+  width: min(250px, 80vw);
+  min-width: min(250px, 80vw);
   max-width: 250px;
   height: 100vh;
+  height: 100dvh;
   position: fixed;
   top: 0;
   left: -250px;
@@ -130,34 +150,40 @@ nav
 #mobile-menu.is-open {
   left: 0;
 }
-.mobile-overlay {
+#mobile-menu a {
   display: block;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  top: 0;
+  min-height: 44px;
+  line-height: 44px;
+}
+.mobile-overlay {
   position: fixed;
-  width: 100vw;
-  height: 100vh;
-  background: rgba(0, 0, 0, 0.5);
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 9998;
+  display: block;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  background: rgba(0, 0, 0, 0.5);
   transition: opacity 0.1s;
 }
 .mobile-overlay.is-open {
-  opacity: 1;
   visibility: visible;
+  opacity: 1;
   pointer-events: auto;
 }
 /*
 Logo stuff
  */
 .logo-main {
-  font-size: 7vw;
+  font-size: clamp(32px, 7vw, 100px);
   user-select: none;
   height: 100px;
+  margin: 0;
   line-height: 100px;
   text-align: center;
-  margin: 0;
 }
 .logo-sub {
   font-family: 'Montserrat', sans-serif;
@@ -168,23 +194,20 @@ Logo stuff
 }
 .logo-hr {
   width: 100%;
-  background: #FEFCFF;
   margin-top: -49px;
+  background: #FEFCFF;
   float: left;
 }
 .hr {
   display: block;
 }
-button.button {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font-family: inherit;
-}
 /*
 Scrollbar
  */
+html {
+  scrollbar-color: #FFF000 #1C1C1B;
+  scrollbar-width: thin;
+}
 ::-webkit-scrollbar {
   width: 2px;
   height: 2px;
@@ -192,9 +215,9 @@ Scrollbar
   transition: 0.9s;
 }
 ::-webkit-scrollbar-thumb {
-  background-color: #FFF000;
   width: 5px;
   border: 0;
+  background-color: #FFF000;
   transition: 0.7s;
 }
 /*
@@ -203,25 +226,25 @@ Pre-loader Post-loader stuff
 .pre-wrapper {
   position: fixed;
   top: 0;
+  right: 0;
   bottom: 0;
   left: 0;
-  right: 0;
   z-index: 999;
   background: #1C1C1B;
   transition: opacity 0.2s;
 }
 .pre-wrapper.is-hidden {
-  opacity: 0;
   visibility: hidden;
+  opacity: 0;
   pointer-events: none;
 }
 .pre-load {
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
   width: 300px;
   height: 300px;
+  transform: translate(-50%, -50%);
 }
 .anim-pre-load-logo-main {
   animation: logo-slide-left 1s ease-out forwards;
@@ -257,8 +280,10 @@ Pre-loader Post-loader stuff
 .anim-post-load-page {
   animation: fade-in 0.5s ease-out forwards;
   animation-delay: 3s;
-  transition: transform 0.4s;
   opacity: 0;
+}
+#js-pages-wrapper.is-slider {
+  transition: transform 0.4s;
 }
 .reduced-motion .anim-pre-load-logo-main,
 .reduced-motion .anim-pre-load-logo-sub,
@@ -276,28 +301,6 @@ Pre-loader Post-loader stuff
 .reduced-motion #mobile-menu,
 .reduced-motion .mobile-overlay {
   transition: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .anim-pre-load-logo-main,
-  .anim-pre-load-logo-sub,
-  .anim-post-load-logo-main,
-  .anim-post-load-logo-sub,
-  .anim-post-load-nav,
-  .anim-post-load-footer,
-  .anim-post-load-logo-hr,
-  .anim-post-load-page {
-    animation: none;
-    opacity: 1;
-    transform: none;
-  }
-  .pre-wrapper {
-    display: none;
-  }
-  #js-pages-wrapper,
-  #mobile-menu,
-  .mobile-overlay {
-    transition: none;
-  }
 }
 @keyframes on-and-off {
   0% {
@@ -325,10 +328,10 @@ Pre-loader Post-loader stuff
     transform: translateX(-500px) skew(0.05turn, 0deg);
   }
   90% {
-    transform: translateX(0px) skew(0.01turn, 0deg);
+    transform: translateX(0) skew(0.01turn, 0deg);
   }
   100% {
-    transform: translateX(0px);
+    transform: translateX(0);
   }
 }
 @keyframes slide-right-hr {
@@ -358,7 +361,80 @@ Pre-loader Post-loader stuff
   }
 }
 /*
-JS classes in case we want to change something (or just to remember them)
+responsive
+ */
+@media (min-width: 992px) and (min-height: 631px) {
+  #js-pages-wrapper.is-slider {
+    display: flex;
+    width: 300%;
+  }
+  #js-pages-wrapper.is-slider > .page-wrapper {
+    flex: 0 0 33.33333333%;
+    width: 33.33333333%;
+  }
+}
+@media (max-width: 991px), (max-height: 630px) {
+  .page-container {
+    padding: 30px 5%;
+  }
+  #page0 .page-container {
+    flex-direction: column;
+    gap: 30px;
+  }
+  #page0 .page-container > .col {
+    width: 100%;
+  }
+  textarea {
+    width: 100%;
+    max-width: 700px;
+    height: clamp(220px, 38vh, 320px);
+  }
+  #js-pages-wrapper {
+    display: block;
+    transform: none;
+  }
+}
+@media (max-width: 767.98px) {
+  .page-container {
+    margin-top: 30px;
+  }
+  .page-container-bigtext-justify {
+    font-size: 20px;
+    text-align: justify;
+  }
+}
+@media (max-height: 630px) {
+  body {
+    overflow-y: auto;
+  }
+  .page-wrapper {
+    min-height: 500px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim-pre-load-logo-main,
+  .anim-pre-load-logo-sub,
+  .anim-post-load-logo-main,
+  .anim-post-load-logo-sub,
+  .anim-post-load-nav,
+  .anim-post-load-footer,
+  .anim-post-load-logo-hr,
+  .anim-post-load-page {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  #js-pages-wrapper,
+  #mobile-menu,
+  .mobile-overlay {
+    transition: none;
+  }
+  .pre-wrapper {
+    display: none;
+  }
+}
+/*
+JS classes
  */
 #js-joke {
   opacity: 0;

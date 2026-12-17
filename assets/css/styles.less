@@ -9,6 +9,70 @@
 @text-small: 15px;
 @text-xsmall: 10px;
 
+@header-height: 95px;
+@footer-height: 50px;
+@drawer-width: 250px;
+@desktop-width: 991px;
+@desktop-height: 630px;
+@page-count: 3;
+@page-transition: 0.4s;
+
+@mobile-rules: {
+  .page-container {
+    padding: 30px 5%;
+  }
+
+  #page0 .page-container {
+    flex-direction: column;
+    gap: 30px;
+  }
+
+  #page0 .page-container > .col {
+    width: 100%;
+  }
+
+  textarea {
+    width: 100%;
+    max-width: 700px;
+    height: clamp(220px, 38vh, 320px);
+  }
+};
+
+@reduced-motion-rules: {
+  .anim-pre-load-logo-main,
+  .anim-pre-load-logo-sub,
+  .anim-post-load-logo-main,
+  .anim-post-load-logo-sub,
+  .anim-post-load-nav,
+  .anim-post-load-footer,
+  .anim-post-load-logo-hr,
+  .anim-post-load-page {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  #js-pages-wrapper,
+  #mobile-menu,
+  .mobile-overlay {
+    transition: none;
+  }
+};
+
+.fixed-cover(@z-index) {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: @z-index;
+}
+
+.focus-ring() {
+  outline: 2px solid @color-yellow;
+  outline-offset: 4px;
+}
+
 /*
 main
  */
@@ -26,10 +90,10 @@ footer {
   right: 0;
   bottom: 0;
   left: 0;
-  height: 50px;
+  height: @footer-height;
   text-align: center;
   font-size: @text-xsmall;
-  line-height: 50px;
+  line-height: @footer-height;
   border-top: 1px @color-grey solid;
   background-color: @color-black;
 }
@@ -39,15 +103,23 @@ header {
 }
 
 nav {
-  height: 95px;
+  height: @header-height;
 }
 
 a {
   color: @color-white;
   text-decoration: none;
+
   &:hover {
     color: @color-white;
     text-decoration: none;
+  }
+}
+
+button,
+a {
+  &:focus-visible {
+    .focus-ring();
   }
 }
 
@@ -73,26 +145,26 @@ ul {
   border: none;
   font-size: @text-large;
   outline: none;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+#js-pages-wrapper {
+  width: 100%;
 }
 
 .page-wrapper {
   width: 100%;
-  height: 500px;
+  min-height: max(500px, calc(100vh - @header-height - @footer-height));
+  min-height: max(500px, calc(100dvh - @header-height - @footer-height));
 }
 
 .page-container {
   width: 100%;
   margin: 50px 0 auto;
-  padding: 40px 10%;
+  padding: 40px clamp(5%, 10vw, 10%);
   text-align: center;
   font-size: @text-large;
-}
-
-@media (max-width: 767.98px) {
-  .page-container-bigtext-justify {
-    font-size: @text-medium !important;
-    text-align: justify !important;
-  }
 }
 
 .smalltext {
@@ -108,7 +180,7 @@ ul {
 }
 
 .underline {
-  border-bottom: 1px solid #5600FF;
+  border-bottom: 1px solid @color-violet;
   margin: auto;
 }
 
@@ -118,21 +190,39 @@ forms
 
 textarea {
   outline: none;
-  background-color: #1C1C1B;
-  color: #FEFCFF;
-  border: 1px #353535 solid;
+  background-color: @color-black;
+  color: @color-white;
+  border: 1px @color-grey solid;
   resize: none;
   font-family: 'Roboto', sans-serif;
-  font-size: @text-xsmall;
-  width: 50%;
+  font-size: @text-small;
+  width: min(50%, 500px);
   height: 320px;
+
+  &:focus-visible {
+    .focus-ring();
+    outline-offset: 2px;
+  }
 }
 
 .button {
   text-transform: uppercase;
   font-size: @text-medium;
-  margin: 20px !important;
+  margin: 20px;
   display: inline-block;
+}
+
+button.button {
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
 }
 
 /*
@@ -147,25 +237,43 @@ nav
 #mobile-menu {
   display: block;
   opacity: 1;
-  min-width: 250px;
-  max-width: 250px;
+  width: min(@drawer-width, 80vw);
+  min-width: min(@drawer-width, 80vw);
+  max-width: @drawer-width;
   height: 100vh;
+  height: 100dvh;
   position: fixed;
   top: 0;
-  left: -250px;
+  left: -@drawer-width;
   z-index: 9999;
-  background: #353535;
+  background: @color-grey;
+  transition: left 0.1s;
+
+  &.is-open {
+    left: 0;
+  }
+
+  a {
+    display: block;
+    min-height: 44px;
+    line-height: 44px;
+  }
 }
 
 .mobile-overlay {
-  display: none;
+  .fixed-cover(9998);
+  display: block;
+  visibility: hidden;
   opacity: 0;
-  top: 0;
-  position: fixed;
-  width: 100vw;
-  height: 100vh;
+  pointer-events: none;
   background: rgba(0, 0, 0, 0.5);
-  z-index: 9998;
+  transition: opacity 0.1s;
+
+  &.is-open {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 /*
@@ -173,9 +281,10 @@ Logo stuff
  */
 
 .logo-main {
-  font-size: 7vw;
+  font-size: clamp(32px, 7vw, 100px);
   user-select: none;
   height: 100px;
+  margin: 0;
   line-height: 100px;
   text-align: center;
 }
@@ -190,14 +299,23 @@ Logo stuff
 
 .logo-hr {
   width: 100%;
-  background: @color-white;
   margin-top: -49px;
+  background: @color-white;
   float: left;
+}
+
+.hr {
+  display: block;
 }
 
 /*
 Scrollbar
  */
+
+html {
+  scrollbar-color: @color-yellow @color-black;
+  scrollbar-width: thin;
+}
 
 ::-webkit-scrollbar {
   width: 2px;
@@ -207,9 +325,9 @@ Scrollbar
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: @color-yellow;
   width: 5px;
   border: 0;
+  background-color: @color-yellow;
   transition: 0.7s;
 }
 
@@ -218,27 +336,29 @@ Pre-loader Post-loader stuff
  */
 
 .pre-wrapper {
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 999;
+  .fixed-cover(999);
   background: @color-black;
+  transition: opacity 0.2s;
+
+  &.is-hidden {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 .pre-load {
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
   width: 300px;
   height: 300px;
+  transform: translate(-50%, -50%);
 }
 
 .anim-pre-load-logo-main {
   animation: logo-slide-left 1s ease-out forwards;
-  animation-delay: 1.0s;
+  animation-delay: 1s;
 }
 
 .anim-pre-load-logo-sub {
@@ -247,12 +367,12 @@ Pre-loader Post-loader stuff
 
 .anim-post-load-logo-main {
   animation: logo-slide-right 0.5s ease-out forwards;
-  animation-delay: 2.0s;
+  animation-delay: 2s;
 }
 
 .anim-post-load-logo-sub {
   animation: logo-slide-right 0.4s ease-out forwards;
-  animation-delay: 2.0s;
+  animation-delay: 2s;
 }
 
 .anim-post-load-nav {
@@ -277,18 +397,27 @@ Pre-loader Post-loader stuff
 .anim-post-load-page {
   animation: fade-in 0.5s ease-out forwards;
   animation-delay: 3s;
-  transition: transform .4s;
   opacity: 0;
+}
+
+#js-pages-wrapper.is-slider {
+  transition: transform @page-transition;
+}
+
+.reduced-motion {
+  @reduced-motion-rules();
 }
 
 @keyframes on-and-off {
   0% {
     opacity: 0;
   }
-  20%, 60% {
+  20%,
+  60% {
     opacity: 1;
   }
-  80%, 100% {
+  80%,
+  100% {
     opacity: 0;
   }
 }
@@ -298,7 +427,7 @@ Pre-loader Post-loader stuff
     transform: none;
   }
   100% {
-    transform:  translateX(-1000px) skew(-0.05turn, 0deg);
+    transform: translateX(-1000px) skew(-0.05turn, 0deg);
   }
 }
 
@@ -307,10 +436,10 @@ Pre-loader Post-loader stuff
     transform: translateX(-500px) skew(0.05turn, 0deg);
   }
   90% {
-    transform: translateX(0px) skew(0.01turn, 0deg);
+    transform: translateX(0) skew(0.01turn, 0deg);
   }
   100% {
-    transform:  translateX(0px);
+    transform: translateX(0);
   }
 }
 
@@ -344,15 +473,63 @@ Pre-loader Post-loader stuff
 }
 
 /*
-JS classes in case we want to change something (or just to remember them)
+responsive
  */
 
-#js-joke { opacity: 0; }
+@media (min-width: (@desktop-width + 1)) and (min-height: (@desktop-height + 1)) {
+  #js-pages-wrapper.is-slider {
+    display: flex;
+    width: (@page-count * 100%);
+  }
 
-#js-loader {  }
+  #js-pages-wrapper.is-slider > .page-wrapper {
+    flex: 0 0 (100% / @page-count);
+    width: (100% / @page-count);
+  }
+}
 
-#pages-wrapper {  }
+@media (max-width: @desktop-width), (max-height: @desktop-height) {
+  @mobile-rules();
 
-.js-href {  }
+  #js-pages-wrapper {
+    display: block;
+    transform: none;
+  }
+}
 
-.js-mobile-href {  }
+@media (max-width: 767.98px) {
+  .page-container {
+    margin-top: 30px;
+  }
+
+  .page-container-bigtext-justify {
+    font-size: @text-medium;
+    text-align: justify;
+  }
+}
+
+@media (max-height: @desktop-height) {
+  body {
+    overflow-y: auto;
+  }
+
+  .page-wrapper {
+    min-height: 500px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @reduced-motion-rules();
+
+  .pre-wrapper {
+    display: none;
+  }
+}
+
+/*
+JS classes
+ */
+
+#js-joke {
+  opacity: 0;
+}
