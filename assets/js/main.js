@@ -12,7 +12,6 @@ class Bzip2App {
         this.isDesktop = false;
 
         this.loader = document.querySelector('#js-loader');
-        this.header = document.querySelector('header');
         this.footer = document.querySelector('footer');
         this.pagesWrapper = document.querySelector('#js-pages-wrapper');
         this.pages = Array.from(document.querySelectorAll('.page-wrapper'));
@@ -61,18 +60,9 @@ class Bzip2App {
 
     updateLayout() {
         this.isDesktop = window.innerWidth > 991 && window.innerHeight > 630;
-        let height = window.innerHeight - this.header.offsetHeight - this.footer.offsetHeight;
-        let pageHeight = Math.max(height, 500);
 
         this.pagesWrapper.classList.toggle('is-slider', this.isDesktop);
-        this.pagesWrapper.style.width = this.isDesktop ? this.pages.length * 100 + '%' : '';
-        this.pagesWrapper.style.display = this.isDesktop ? 'flex' : '';
         this.pagesWrapper.style.transform = this.isDesktop ? this.getTrackTransform() : '';
-
-        this.pages.forEach(page => {
-            page.style.width = this.isDesktop ? 100 / this.pages.length + '%' : '';
-            page.style.height = pageHeight + 'px';
-        });
 
         if (this.isDesktop)
             this.closeMobileMenu(false);
