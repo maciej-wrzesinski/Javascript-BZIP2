@@ -1,5 +1,3 @@
-/* Page related things */
-
 class Bzip2App {
     constructor() {
         this.bzip2 = new BZIP2();
