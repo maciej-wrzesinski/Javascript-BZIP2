@@ -1,5 +1,3 @@
-/* BZIP2 algorithm */
-
 class BZIP2 {
     static marker = [74, 66, 90, 50];
     static version = 1;
