@@ -1,16 +1,17 @@
 class BZIP2 {
     static marker = [74, 66, 90, 50];
-    static version = 1;
+    static version = 2;
+    static blockSize = 8192;
 
     compress(text) {
         if (typeof text !== 'string')
             throw new TypeError('Input must be a string.');
 
         let bytes = new TextEncoder().encode(text);
-        let transformed = this.doBurrowsWheelerTransform(bytes);
-        let moved = this.doMoveToFront(transformed.bytes);
+        let transformed = this.doBurrowsWheelerTransformBlocks(bytes);
+        let moved = this.doMoveToFront(transformed.output);
         let huffman = this.doHuffman(moved);
-        let payload = this.createPayload(bytes.length, transformed.primaryIndex, huffman);
+        let payload = this.createPayload(bytes.length, transformed.blocks, huffman);
 
         return this.toBase64(payload);
     }
@@ -22,7 +23,7 @@ class BZIP2 {
         let data = this.readPayload(this.fromBase64(payload));
         let moved = this.undoHuffman(data.huffman);
         let transformed = this.undoMoveToFront(moved);
-        let bytes = this.undoBurrowsWheelerTransform(transformed, data.primaryIndex);
+        let bytes = this.undoBurrowsWheelerTransformBlocks(transformed, data.blocks);
 
         if (bytes.length !== data.originalLength)
             throw new Error('Invalid compressed payload length.');
@@ -53,24 +54,68 @@ class BZIP2 {
         return true;
     }
 
+    doBurrowsWheelerTransformBlocks(bytes) {
+        let blocks = [];
+        let output = new Uint8Array(bytes.length);
+        let outputOffset = 0;
+
+        for (let offset = 0; offset < bytes.length; offset += BZIP2.blockSize) {
+            let input = bytes.slice(offset, Math.min(offset + BZIP2.blockSize, bytes.length));
+            let transformed = this.doBurrowsWheelerTransform(input);
+            output.set(transformed.bytes, outputOffset);
+            blocks.push({
+                length: input.length,
+                primaryIndex: transformed.primaryIndex
+            });
+            outputOffset += input.length;
+        }
+
+        return {
+            output: output,
+            blocks: blocks
+        };
+    }
+
     doBurrowsWheelerTransform(bytes) {
-        let indices = Array.from({length: bytes.length}, function (value, index) {
+        if (bytes.length === 0)
+            return {bytes: bytes.slice(), primaryIndex: 0};
+
+        let size = bytes.length;
+        let indices = Array.from({length: size}, function (value, index) {
             return index;
         });
+        let ranks = Array.from(bytes);
 
-        indices.sort(function (left, right) {
-            for (let offset = 0; offset < bytes.length; offset++) {
-                let difference = bytes[(left + offset) % bytes.length] - bytes[(right + offset) % bytes.length];
+        for (let width = 1; width < size; width *= 2) {
+            indices.sort(function (left, right) {
+                let difference = ranks[left] - ranks[right];
                 if (difference !== 0)
                     return difference;
+
+                difference = ranks[(left + width) % size] - ranks[(right + width) % size];
+                return difference || left - right;
+            });
+
+            let nextRanks = new Array(size);
+            nextRanks[indices[0]] = 0;
+            for (let i = 1; i < size; i++) {
+                let previous = indices[i - 1];
+                let current = indices[i];
+                let same = ranks[previous] === ranks[current] &&
+                    ranks[(previous + width) % size] === ranks[(current + width) % size];
+                nextRanks[current] = nextRanks[previous] + (same ? 0 : 1);
             }
-            return left - right;
+            ranks = nextRanks;
+        }
+
+        indices.sort(function (left, right) {
+            return ranks[left] - ranks[right] || left - right;
         });
 
         let output = new Uint8Array(bytes.length);
         let primaryIndex = 0;
         for (let i = 0; i < indices.length; i++) {
-            output[i] = bytes[(indices[i] + bytes.length - 1) % bytes.length];
+            output[i] = bytes[(indices[i] + size - 1) % size];
             if (indices[i] === 0)
                 primaryIndex = i;
         }
@@ -81,10 +126,29 @@ class BZIP2 {
         };
     }
 
+    undoBurrowsWheelerTransformBlocks(bytes, blocks) {
+        let output = new Uint8Array(bytes.length);
+        let offset = 0;
+
+        for (let block of blocks) {
+            if (block.length === 0 || offset + block.length > bytes.length)
+                throw new Error('Invalid BWT block length.');
+
+            let transformed = bytes.slice(offset, offset + block.length);
+            output.set(this.undoBurrowsWheelerTransform(transformed, block.primaryIndex), offset);
+            offset += block.length;
+        }
+
+        if (offset !== bytes.length)
+            throw new Error('Invalid BWT block boundaries.');
+
+        return output;
+    }
+
     undoBurrowsWheelerTransform(bytes, primaryIndex) {
         if (bytes.length === 0)
             return bytes;
-        if (primaryIndex < 0 || primaryIndex >= bytes.length)
+        if (!Number.isInteger(primaryIndex) || primaryIndex < 0 || primaryIndex >= bytes.length)
             throw new Error('Invalid BWT primary index.');
 
         let counts = new Uint32Array(256);
@@ -306,10 +370,11 @@ class BZIP2 {
         return output;
     }
 
-    createPayload(originalLength, primaryIndex, huffman) {
+    createPayload(originalLength, blocks, huffman) {
         /*
-        Payload: "JBZ2", version, original UTF-8 length, BWT primary index,
-        Huffman table count, bit length, [symbol, code length] pairs, data bits.
+        Payload: "JBZ2", version, original UTF-8 length, BWT block count,
+        [block length, primary index] pairs, Huffman table count, bit length,
+        [symbol, code length] pairs, data bits.
         */
         let symbolLengths = [];
         for (let symbol = 0; symbol < huffman.lengths.length; symbol++) {
@@ -317,7 +382,10 @@ class BZIP2 {
                 symbolLengths.push([symbol, huffman.lengths[symbol]]);
         }
 
-        let bytes = new Uint8Array(19 + symbolLengths.length * 2 + huffman.bits.length);
+        if (blocks.length > 65535)
+            throw new Error('Too many BWT blocks.');
+
+        let bytes = new Uint8Array(17 + blocks.length * 4 + symbolLengths.length * 2 + huffman.bits.length);
         let offset = 0;
 
         for (let value of BZIP2.marker)
@@ -325,8 +393,16 @@ class BZIP2 {
         bytes[offset++] = BZIP2.version;
         this.writeUint32(bytes, offset, originalLength);
         offset += 4;
-        this.writeUint32(bytes, offset, primaryIndex);
-        offset += 4;
+        this.writeUint16(bytes, offset, blocks.length);
+        offset += 2;
+
+        for (let block of blocks) {
+            this.writeUint16(bytes, offset, block.length);
+            offset += 2;
+            this.writeUint16(bytes, offset, block.primaryIndex);
+            offset += 2;
+        }
+
         this.writeUint16(bytes, offset, symbolLengths.length);
         offset += 2;
         this.writeUint32(bytes, offset, huffman.bitLength);
@@ -342,7 +418,7 @@ class BZIP2 {
     }
 
     readPayload(bytes) {
-        if (bytes.length < 18)
+        if (bytes.length < 17)
             throw new Error('Invalid compressed payload.');
 
         for (let i = 0; i < BZIP2.marker.length; i++) {
@@ -353,10 +429,34 @@ class BZIP2 {
             throw new Error('Unsupported compressed payload version.');
 
         let originalLength = this.readUint32(bytes, 5);
-        let primaryIndex = this.readUint32(bytes, 9);
-        let tableCount = this.readUint16(bytes, 13);
-        let bitLength = this.readUint32(bytes, 15);
-        let tableEnd = 19 + tableCount * 2;
+        let blockCount = this.readUint16(bytes, 9);
+        let blockEnd = 11 + blockCount * 4;
+
+        if (blockEnd + 6 > bytes.length)
+            throw new Error('Invalid BWT block metadata.');
+
+        let blocks = [];
+        let transformedLength = 0;
+        let offset = 11;
+        for (let i = 0; i < blockCount; i++) {
+            let length = this.readUint16(bytes, offset);
+            let primaryIndex = this.readUint16(bytes, offset + 2);
+            offset += 4;
+
+            if (length === 0 || length > BZIP2.blockSize || primaryIndex >= length)
+                throw new Error('Invalid BWT block metadata.');
+
+            blocks.push({length: length, primaryIndex: primaryIndex});
+            transformedLength += length;
+        }
+
+        if (transformedLength !== originalLength)
+            throw new Error('Invalid BWT block boundaries.');
+
+        let tableCount = this.readUint16(bytes, offset);
+        let bitLength = this.readUint32(bytes, offset + 2);
+        offset += 6;
+        let tableEnd = offset + tableCount * 2;
 
         if (tableCount > 256 || tableEnd > bytes.length)
             throw new Error('Invalid Huffman metadata.');
@@ -366,7 +466,6 @@ class BZIP2 {
             throw new Error('Invalid compressed payload length.');
 
         let lengths = new Uint8Array(256);
-        let offset = 19;
         for (let i = 0; i < tableCount; i++) {
             let symbol = bytes[offset++];
             let length = bytes[offset++];
@@ -377,7 +476,7 @@ class BZIP2 {
 
         return {
             originalLength: originalLength,
-            primaryIndex: primaryIndex,
+            blocks: blocks,
             huffman: {
                 symbolCount: originalLength,
                 lengths: lengths,
