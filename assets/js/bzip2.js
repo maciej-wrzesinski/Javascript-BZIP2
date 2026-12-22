@@ -9,7 +9,7 @@ class BZIP2 {
 
         let bytes = new TextEncoder().encode(text);
         let transformed = this.doBurrowsWheelerTransformBlocks(bytes);
-        let moved = this.doMoveToFront(transformed.output);
+        let moved = this.doMoveToFrontBlocks(transformed.output, transformed.blocks);
         let huffman = this.doHuffman(moved);
         let payload = this.createPayload(bytes.length, transformed.blocks, huffman);
 
@@ -22,7 +22,7 @@ class BZIP2 {
 
         let data = this.readPayload(this.fromBase64(payload));
         let moved = this.undoHuffman(data.huffman);
-        let transformed = this.undoMoveToFront(moved);
+        let transformed = this.undoMoveToFrontBlocks(moved, data.blocks);
         let bytes = this.undoBurrowsWheelerTransformBlocks(transformed, data.blocks);
 
         if (bytes.length !== data.originalLength)
@@ -179,33 +179,81 @@ class BZIP2 {
         return output;
     }
 
+    doMoveToFrontBlocks(bytes, blocks) {
+        let output = new Uint8Array(bytes.length);
+        let offset = 0;
+
+        for (let block of blocks) {
+            if (block.length === 0 || offset + block.length > bytes.length)
+                throw new Error('Invalid MTF block length.');
+
+            output.set(this.doMoveToFront(bytes.slice(offset, offset + block.length)), offset);
+            offset += block.length;
+        }
+
+        if (offset !== bytes.length)
+            throw new Error('Invalid MTF block boundaries.');
+
+        return output;
+    }
+
     doMoveToFront(bytes) {
-        let alphabet = Array.from({length: 256}, function (value, index) {
-            return index;
-        });
+        let alphabet = new Uint16Array(256);
         let output = new Uint8Array(bytes.length);
 
+        for (let i = 0; i < alphabet.length; i++)
+            alphabet[i] = i;
+
         for (let i = 0; i < bytes.length; i++) {
-            let index = alphabet.indexOf(bytes[i]);
+            let index = 0;
+            while (alphabet[index] !== bytes[i])
+                index++;
+
             output[i] = index;
-            alphabet.splice(index, 1);
-            alphabet.unshift(bytes[i]);
+            while (index > 0) {
+                alphabet[index] = alphabet[index - 1];
+                index--;
+            }
+            alphabet[0] = bytes[i];
         }
 
         return output;
     }
 
-    undoMoveToFront(bytes) {
-        let alphabet = Array.from({length: 256}, function (value, index) {
-            return index;
-        });
+    undoMoveToFrontBlocks(bytes, blocks) {
         let output = new Uint8Array(bytes.length);
+        let offset = 0;
+
+        for (let block of blocks) {
+            if (block.length === 0 || offset + block.length > bytes.length)
+                throw new Error('Invalid MTF block length.');
+
+            output.set(this.undoMoveToFront(bytes.slice(offset, offset + block.length)), offset);
+            offset += block.length;
+        }
+
+        if (offset !== bytes.length)
+            throw new Error('Invalid MTF block boundaries.');
+
+        return output;
+    }
+
+    undoMoveToFront(bytes) {
+        let alphabet = new Uint16Array(256);
+        let output = new Uint8Array(bytes.length);
+
+        for (let i = 0; i < alphabet.length; i++)
+            alphabet[i] = i;
 
         for (let i = 0; i < bytes.length; i++) {
             let value = alphabet[bytes[i]];
             output[i] = value;
-            alphabet.splice(bytes[i], 1);
-            alphabet.unshift(value);
+            let index = bytes[i];
+            while (index > 0) {
+                alphabet[index] = alphabet[index - 1];
+                index--;
+            }
+            alphabet[0] = value;
         }
 
         return output;
