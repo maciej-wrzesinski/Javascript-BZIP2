@@ -303,6 +303,8 @@ class BZIP2 {
     }
 
     undoHuffman(huffman) {
+        this.validateHuffman(huffman);
+
         if (huffman.bitLength === 0)
             return new Uint8Array(huffman.symbolCount);
 
@@ -327,6 +329,9 @@ class BZIP2 {
     }
 
     createCanonicalCodes(lengths) {
+        if (!(lengths instanceof Uint8Array) || lengths.length !== 256)
+            throw new Error('Invalid Huffman table.');
+
         let entries = [];
         for (let symbol = 0; symbol < lengths.length; symbol++) {
             if (lengths[symbol] > 0)
@@ -338,19 +343,78 @@ class BZIP2 {
         });
 
         let codes = Array.from({length: 256}, function () {
-            return {value: 0, length: 0};
+            return {value: 0n, length: 0};
         });
-        let value = 0;
+        let value = 0n;
         let previousLength = 0;
 
         for (let entry of entries) {
-            value <<= entry.length - previousLength;
+            value <<= BigInt(entry.length - previousLength);
+            if (value >= 1n << BigInt(entry.length))
+                throw new Error('Invalid Huffman code table.');
+
             codes[entry.symbol] = {value: value, length: entry.length};
             value++;
             previousLength = entry.length;
         }
 
         return codes;
+    }
+
+    validateHuffman(huffman) {
+        if (!Number.isInteger(huffman.symbolCount) || huffman.symbolCount < 0)
+            throw new Error('Invalid Huffman symbol count.');
+        if (!Number.isInteger(huffman.bitLength) || huffman.bitLength < 0)
+            throw new Error('Invalid Huffman bit length.');
+        if (!(huffman.lengths instanceof Uint8Array) || huffman.lengths.length !== 256)
+            throw new Error('Invalid Huffman table.');
+        if (!(huffman.bits instanceof Uint8Array))
+            throw new Error('Invalid Huffman data.');
+        if (Math.ceil(huffman.bitLength / 8) !== huffman.bits.length)
+            throw new Error('Invalid Huffman data length.');
+
+        let entries = 0;
+        let maximumLength = 0;
+        let singleLength = 0;
+        for (let length of huffman.lengths) {
+            if (length > 0) {
+                entries++;
+                maximumLength = Math.max(maximumLength, length);
+                singleLength = length;
+            }
+        }
+
+        if (huffman.symbolCount === 0) {
+            if (entries !== 0 || huffman.bitLength !== 0)
+                throw new Error('Invalid empty Huffman data.');
+            return;
+        }
+
+        if (entries === 0)
+            throw new Error('Invalid Huffman code table.');
+        if (entries > 1) {
+            let available = 1n << BigInt(maximumLength);
+            let used = 0n;
+            for (let length of huffman.lengths) {
+                if (length > 0)
+                    used += 1n << BigInt(maximumLength - length);
+                if (used > available)
+                    throw new Error('Invalid Huffman code table.');
+            }
+            if (used !== available)
+                throw new Error('Incomplete Huffman code table.');
+        }
+        if (entries === 1 && singleLength !== 1)
+            throw new Error('Invalid single-symbol Huffman table.');
+        if (huffman.bitLength === 0)
+            throw new Error('Invalid Huffman data length.');
+
+        let usedBits = huffman.bitLength % 8;
+        if (usedBits > 0) {
+            let paddingMask = 2 ** (8 - usedBits) - 1;
+            if ((huffman.bits[huffman.bits.length - 1] & paddingMask) !== 0)
+                throw new Error('Invalid Huffman padding.');
+        }
     }
 
     encodeBits(bytes, codes, lengths) {
@@ -361,8 +425,11 @@ class BZIP2 {
 
         for (let symbol of bytes) {
             let code = codes[symbol];
+            if (code.length === 0)
+                throw new Error('Missing Huffman code.');
+
             for (let bit = code.length - 1; bit >= 0; bit--) {
-                byte = byte * 2 + ((code.value >>> bit) & 1);
+                byte = byte * 2 + Number(code.value >> BigInt(bit) & 1n);
                 offset++;
                 bitLength++;
                 if (offset === 8) {
@@ -384,16 +451,20 @@ class BZIP2 {
     }
 
     decodeBits(huffman, decoder) {
+        if (decoder.length === 0)
+            throw new Error('Invalid Huffman code table.');
+
         let output = new Uint8Array(huffman.symbolCount);
         let position = 0;
-        let value = 0;
+        let value = 0n;
         let length = 0;
         let count = 0;
+        let maximumLength = Math.max(...huffman.lengths);
 
         while (position < huffman.bitLength && count < output.length) {
             let byte = huffman.bits[Math.floor(position / 8)];
             let bit = 7 - position % 8;
-            value = value * 2 + (byte >>> bit & 1);
+            value = value * 2n + BigInt(byte >>> bit & 1);
             position++;
             length++;
 
@@ -407,12 +478,15 @@ class BZIP2 {
 
             if (symbol >= 0) {
                 output[count++] = symbol;
-                value = 0;
+                value = 0n;
                 length = 0;
+            }
+            else if (length > maximumLength) {
+                throw new Error('Invalid Huffman data.');
             }
         }
 
-        if (count !== output.length || position < huffman.bitLength || value !== 0 || length !== 0)
+        if (count !== output.length || position < huffman.bitLength || value !== 0n || length !== 0)
             throw new Error('Invalid Huffman data.');
 
         return output;
