@@ -2,16 +2,20 @@ class BZIP2 {
     static marker = [74, 66, 90, 50];
     static version = 2;
     static blockSize = 8192;
+    static maximumInputBytes = 1024 * 1024;
 
     compress(text) {
         if (typeof text !== 'string')
             throw new TypeError('Input must be a string.');
 
         let bytes = new TextEncoder().encode(text);
-        let transformed = this.doBurrowsWheelerTransformBlocks(bytes);
-        let moved = this.doMoveToFrontBlocks(transformed.output, transformed.blocks);
-        let huffman = this.doHuffman(moved);
-        let payload = this.createPayload(bytes.length, transformed.blocks, huffman);
+        if (bytes.length > BZIP2.maximumInputBytes)
+            throw new Error('Input exceeds the 1 MiB limit.');
+
+        let transformed = this.transformBwtBlocks(bytes);
+        let moved = this.transformMtfBlocks(transformed.output, transformed.blocks);
+        let huffman = this.encodeHuffman(moved);
+        let payload = this.encodePayload(bytes.length, transformed.blocks, huffman);
 
         return this.toBase64(payload);
     }
@@ -20,10 +24,10 @@ class BZIP2 {
         if (typeof payload !== 'string')
             throw new TypeError('Payload must be a string.');
 
-        let data = this.readPayload(this.fromBase64(payload));
-        let moved = this.undoHuffman(data.huffman);
-        let transformed = this.undoMoveToFrontBlocks(moved, data.blocks);
-        let bytes = this.undoBurrowsWheelerTransformBlocks(transformed, data.blocks);
+        let data = this.decodePayload(this.fromBase64(payload));
+        let moved = this.decodeHuffman(data.huffman);
+        let transformed = this.inverseMtfBlocks(moved, data.blocks);
+        let bytes = this.inverseBwtBlocks(transformed, data.blocks);
 
         if (bytes.length !== data.originalLength)
             throw new Error('Invalid compressed payload length.');
@@ -54,14 +58,14 @@ class BZIP2 {
         return true;
     }
 
-    doBurrowsWheelerTransformBlocks(bytes) {
+    transformBwtBlocks(bytes) {
         let blocks = [];
         let output = new Uint8Array(bytes.length);
         let outputOffset = 0;
 
         for (let offset = 0; offset < bytes.length; offset += BZIP2.blockSize) {
             let input = bytes.slice(offset, Math.min(offset + BZIP2.blockSize, bytes.length));
-            let transformed = this.doBurrowsWheelerTransform(input);
+            let transformed = this.transformBwt(input);
             output.set(transformed.bytes, outputOffset);
             blocks.push({
                 length: input.length,
@@ -76,7 +80,7 @@ class BZIP2 {
         };
     }
 
-    doBurrowsWheelerTransform(bytes) {
+    transformBwt(bytes) {
         if (bytes.length === 0)
             return {bytes: bytes.slice(), primaryIndex: 0};
 
@@ -126,7 +130,7 @@ class BZIP2 {
         };
     }
 
-    undoBurrowsWheelerTransformBlocks(bytes, blocks) {
+    inverseBwtBlocks(bytes, blocks) {
         let output = new Uint8Array(bytes.length);
         let offset = 0;
 
@@ -135,7 +139,7 @@ class BZIP2 {
                 throw new Error('Invalid BWT block length.');
 
             let transformed = bytes.slice(offset, offset + block.length);
-            output.set(this.undoBurrowsWheelerTransform(transformed, block.primaryIndex), offset);
+            output.set(this.inverseBwt(transformed, block.primaryIndex), offset);
             offset += block.length;
         }
 
@@ -145,7 +149,7 @@ class BZIP2 {
         return output;
     }
 
-    undoBurrowsWheelerTransform(bytes, primaryIndex) {
+    inverseBwt(bytes, primaryIndex) {
         if (bytes.length === 0)
             return bytes;
         if (!Number.isInteger(primaryIndex) || primaryIndex < 0 || primaryIndex >= bytes.length)
@@ -179,7 +183,7 @@ class BZIP2 {
         return output;
     }
 
-    doMoveToFrontBlocks(bytes, blocks) {
+    transformMtfBlocks(bytes, blocks) {
         let output = new Uint8Array(bytes.length);
         let offset = 0;
 
@@ -187,7 +191,7 @@ class BZIP2 {
             if (block.length === 0 || offset + block.length > bytes.length)
                 throw new Error('Invalid MTF block length.');
 
-            output.set(this.doMoveToFront(bytes.slice(offset, offset + block.length)), offset);
+            output.set(this.transformMtf(bytes.slice(offset, offset + block.length)), offset);
             offset += block.length;
         }
 
@@ -197,7 +201,7 @@ class BZIP2 {
         return output;
     }
 
-    doMoveToFront(bytes) {
+    transformMtf(bytes) {
         let alphabet = new Uint16Array(256);
         let output = new Uint8Array(bytes.length);
 
@@ -220,7 +224,7 @@ class BZIP2 {
         return output;
     }
 
-    undoMoveToFrontBlocks(bytes, blocks) {
+    inverseMtfBlocks(bytes, blocks) {
         let output = new Uint8Array(bytes.length);
         let offset = 0;
 
@@ -228,7 +232,7 @@ class BZIP2 {
             if (block.length === 0 || offset + block.length > bytes.length)
                 throw new Error('Invalid MTF block length.');
 
-            output.set(this.undoMoveToFront(bytes.slice(offset, offset + block.length)), offset);
+            output.set(this.inverseMtf(bytes.slice(offset, offset + block.length)), offset);
             offset += block.length;
         }
 
@@ -238,7 +242,7 @@ class BZIP2 {
         return output;
     }
 
-    undoMoveToFront(bytes) {
+    inverseMtf(bytes) {
         let alphabet = new Uint16Array(256);
         let output = new Uint8Array(bytes.length);
 
@@ -259,7 +263,7 @@ class BZIP2 {
         return output;
     }
 
-    doHuffman(bytes) {
+    encodeHuffman(bytes) {
         let frequencies = new Uint32Array(256);
         for (let byte of bytes)
             frequencies[byte]++;
@@ -297,12 +301,12 @@ class BZIP2 {
             });
         }
 
-        this.setCodeLengths(nodes[0], 0, lengths);
+        this.findCodeLengths(nodes[0], 0, lengths);
         let codes = this.createCanonicalCodes(lengths);
-        return this.encodeBits(bytes, codes, lengths);
+        return this.encodeHuffmanBits(bytes, codes, lengths);
     }
 
-    undoHuffman(huffman) {
+    decodeHuffman(huffman) {
         this.validateHuffman(huffman);
 
         if (huffman.bitLength === 0)
@@ -315,17 +319,17 @@ class BZIP2 {
                 decoder.push({symbol: symbol, value: codes[symbol].value, length: codes[symbol].length});
         }
 
-        return this.decodeBits(huffman, decoder);
+        return this.decodeHuffmanBits(huffman, decoder);
     }
 
-    setCodeLengths(node, depth, lengths) {
+    findCodeLengths(node, depth, lengths) {
         if (node.symbol !== undefined) {
             lengths[node.symbol] = Math.max(depth, 1);
             return;
         }
 
-        this.setCodeLengths(node.left, depth + 1, lengths);
-        this.setCodeLengths(node.right, depth + 1, lengths);
+        this.findCodeLengths(node.left, depth + 1, lengths);
+        this.findCodeLengths(node.right, depth + 1, lengths);
     }
 
     createCanonicalCodes(lengths) {
@@ -345,6 +349,7 @@ class BZIP2 {
         let codes = Array.from({length: 256}, function () {
             return {value: 0n, length: 0};
         });
+        // A 256-symbol tree can require code values wider than 32 bits.
         let value = 0n;
         let previousLength = 0;
 
@@ -417,7 +422,7 @@ class BZIP2 {
         }
     }
 
-    encodeBits(bytes, codes, lengths) {
+    encodeHuffmanBits(bytes, codes, lengths) {
         let output = [];
         let bitLength = 0;
         let byte = 0;
@@ -450,7 +455,7 @@ class BZIP2 {
         };
     }
 
-    decodeBits(huffman, decoder) {
+    decodeHuffmanBits(huffman, decoder) {
         if (decoder.length === 0)
             throw new Error('Invalid Huffman code table.');
 
@@ -492,7 +497,7 @@ class BZIP2 {
         return output;
     }
 
-    createPayload(originalLength, blocks, huffman) {
+    encodePayload(originalLength, blocks, huffman) {
         /*
         Payload: "JBZ2", version, original UTF-8 length, BWT block count,
         [block length, primary index] pairs, Huffman table count, bit length,
@@ -539,7 +544,7 @@ class BZIP2 {
         return bytes;
     }
 
-    readPayload(bytes) {
+    decodePayload(bytes) {
         if (bytes.length < 17)
             throw new Error('Invalid compressed payload.');
 
@@ -554,6 +559,8 @@ class BZIP2 {
         let blockCount = this.readUint16(bytes, 9);
         let blockEnd = 11 + blockCount * 4;
 
+        if (originalLength > BZIP2.maximumInputBytes)
+            throw new Error('Compressed input exceeds the 1 MiB limit.');
         if (blockEnd + 6 > bytes.length)
             throw new Error('Invalid BWT block metadata.');
 
