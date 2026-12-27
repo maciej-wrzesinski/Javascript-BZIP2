@@ -1,82 +1,85 @@
 class Bzip2App {
     constructor() {
         this.bzip2 = new BZIP2();
-        this.controller = new AbortController();
         this.pageCurrent = 0;
         this.lastPageChange = 0;
-        this.loaderTimer = 0;
-        this.operationTimer = 0;
-        this.countdownFrame = 0;
         this.isDesktop = false;
+        this.isDrawer = false;
 
         this.loader = document.querySelector('#js-loader');
         this.footer = document.querySelector('footer');
         this.pagesWrapper = document.querySelector('#js-pages-wrapper');
         this.pages = Array.from(document.querySelectorAll('.page-wrapper'));
-        this.desktopLinks = Array.from(document.querySelectorAll('.js-href'));
-        this.mobileLinks = Array.from(document.querySelectorAll('.js-mobile-href'));
+        this.navigationLinks = Array.from(document.querySelectorAll('.js-href'));
         this.burger = document.querySelector('#burger');
-        this.mobileMenu = document.querySelector('#mobile-menu');
+        this.menu = document.querySelector('#menu');
         this.overlay = document.querySelector('.mobile-overlay');
-        this.input = document.querySelector('#inputarea');
-        this.output = document.querySelector('#outputarea');
+        this.inputText = document.querySelector('#input-text');
+        this.outputText = document.querySelector('#output-text');
         this.operationButton = document.querySelector('#bzip2');
         this.status = document.querySelector('#compression-status');
         this.countdown = document.querySelector('#countdown');
         this.joke = document.querySelector('#js-joke');
         this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        this.desktopMode = window.matchMedia('(min-width: 992px) and (min-height: 631px)');
+        this.drawerMode = window.matchMedia('(max-width: 991.98px)');
 
         this.bindEvents();
         this.updateLayout();
-        this.setActiveDesktopLink(this.desktopLinks[0]);
+        this.setActiveLink(0);
         this.updateOperation();
         this.startLoader();
         this.startCountdown();
     }
 
     bindEvents() {
-        let options = {signal: this.controller.signal};
+        this.desktopMode.addEventListener('change', () => this.updateLayout());
+        this.drawerMode.addEventListener('change', () => this.updateLayout());
+        window.addEventListener('wheel', event => this.handleWheel(event), {passive: true});
+        document.addEventListener('keydown', event => this.handleKeyboard(event));
 
-        window.addEventListener('resize', () => this.updateLayout(), options);
-        window.addEventListener('wheel', event => this.handleWheel(event), {passive: true, signal: this.controller.signal});
-        window.addEventListener('pagehide', () => this.destroy(), {once: true, signal: this.controller.signal});
-        document.addEventListener('keydown', event => this.handleKeyboard(event), options);
-
-        this.desktopLinks.forEach((link, index) => {
-            link.addEventListener('click', event => this.handlePageClick(event, index), options);
-        });
-        this.mobileLinks.forEach(link => {
-            link.addEventListener('click', event => this.handleMobileLink(event), options);
+        this.navigationLinks.forEach(link => {
+            link.addEventListener('click', event => this.handleNavigation(event));
         });
 
-        this.burger.addEventListener('click', () => this.toggleMobileMenu(), options);
-        this.overlay.addEventListener('click', () => this.closeMobileMenu(), options);
-        this.input.addEventListener('input', () => this.updateOperation(), options);
-        this.operationButton.addEventListener('click', () => this.runOperation(), options);
-        this.footer.addEventListener('mouseenter', () => this.joke.style.animation = 'fade-in 0.5s ease-out forwards', options);
+        this.burger.addEventListener('click', () => this.toggleMobileMenu());
+        this.overlay.addEventListener('click', () => this.closeMobileMenu());
+        this.inputText.addEventListener('input', () => this.updateOperation());
+        this.operationButton.addEventListener('click', () => this.runOperation());
+        this.footer.addEventListener('mouseenter', () => this.joke.style.animation = 'fade-in 0.5s ease-out forwards');
     }
 
     updateLayout() {
-        this.isDesktop = window.innerWidth > 991 && window.innerHeight > 630;
+        this.isDesktop = this.desktopMode.matches;
+        this.isDrawer = this.drawerMode.matches;
 
         this.pagesWrapper.classList.toggle('is-slider', this.isDesktop);
         this.pagesWrapper.style.transform = this.isDesktop ? this.getTrackTransform() : '';
 
-        if (this.isDesktop)
+        if (!this.isDrawer) {
             this.closeMobileMenu(false);
+            this.menu.removeAttribute('aria-hidden');
+            this.menu.removeAttribute('inert');
+        }
+        else if (!this.isMenuOpen()) {
+            this.menu.setAttribute('aria-hidden', 'true');
+            this.menu.setAttribute('inert', '');
+        }
     }
 
-    handlePageClick(event, index) {
-        if (!this.isDesktop)
-            return;
+    handleNavigation(event) {
+        let index = this.pages.findIndex(page => '#' + page.id === event.currentTarget.hash);
+        let target = this.pages[index];
 
-        event.preventDefault();
-        this.showPage(index);
-    }
-
-    handleMobileLink(event) {
-        this.setActiveMobileLink(event.currentTarget);
-        this.closeMobileMenu(false);
+        if (this.isDesktop) {
+            event.preventDefault();
+            this.showPage(index);
+        }
+        else {
+            this.setActiveLink(index);
+            window.setTimeout(() => this.closeMobileMenu(false), 0);
+            window.setTimeout(() => target.scrollIntoView(), 0);
+        }
     }
 
     handleWheel(event) {
@@ -118,28 +121,23 @@ class Bzip2App {
     showPage(index) {
         this.pageCurrent = Math.max(0, Math.min(index, this.pages.length - 1));
         this.pagesWrapper.style.transform = this.getTrackTransform();
-        this.setActiveDesktopLink(this.desktopLinks[this.pageCurrent]);
+        this.setActiveLink(this.pageCurrent);
     }
 
     getTrackTransform() {
         return 'translateX(-' + this.pageCurrent * 100 / this.pages.length + '%)';
     }
 
-    setActiveDesktopLink(activeLink) {
-        this.desktopLinks.forEach(link => {
+    setActiveLink(index) {
+        let activePage = this.pages[index];
+
+        this.navigationLinks.forEach(link => {
+            let active = link.hash === '#' + activePage.id;
             link.removeAttribute('aria-current');
-            link.querySelector('.hr').classList.remove('underline');
-            link.querySelector('.hr').style.display = 'none';
+            link.classList.toggle('is-active', active);
+            if (active)
+                link.setAttribute('aria-current', 'page');
         });
-
-        activeLink.setAttribute('aria-current', 'page');
-        activeLink.querySelector('.hr').classList.add('underline');
-        activeLink.querySelector('.hr').style.display = '';
-    }
-
-    setActiveMobileLink(activeLink) {
-        this.mobileLinks.forEach(link => link.removeAttribute('aria-current'));
-        activeLink.setAttribute('aria-current', 'page');
     }
 
     toggleMobileMenu() {
@@ -154,32 +152,35 @@ class Bzip2App {
     }
 
     openMobileMenu() {
-        this.mobileMenu.classList.add('is-open');
+        this.menu.classList.add('is-open');
         this.overlay.classList.add('is-open');
-        this.mobileMenu.removeAttribute('inert');
-        this.mobileMenu.setAttribute('aria-hidden', 'false');
+        this.menu.removeAttribute('inert');
+        this.menu.setAttribute('aria-hidden', 'false');
         this.burger.setAttribute('aria-expanded', 'true');
         this.burger.setAttribute('aria-label', 'Close navigation');
-        this.mobileLinks[0].focus();
+        this.menu.querySelector('a').focus();
     }
 
     closeMobileMenu(restoreFocus = true) {
-        let moveFocus = restoreFocus && this.mobileMenu.contains(document.activeElement);
+        let moveFocus = restoreFocus && this.menu.contains(document.activeElement);
 
-        this.mobileMenu.classList.remove('is-open');
+        this.menu.classList.remove('is-open');
         this.overlay.classList.remove('is-open');
-        this.mobileMenu.setAttribute('aria-hidden', 'true');
-        this.mobileMenu.setAttribute('inert', '');
         this.burger.setAttribute('aria-expanded', 'false');
         this.burger.setAttribute('aria-label', 'Open navigation');
+
+        if (this.isDrawer) {
+            this.menu.setAttribute('aria-hidden', 'true');
+            this.menu.setAttribute('inert', '');
+        }
 
         if (moveFocus)
             this.burger.focus();
     }
 
     updateOperation() {
-        let hasInput = this.input.value.length > 0;
-        let decompress = this.bzip2.isPayload(this.input.value);
+        let hasInput = this.inputText.value.length > 0;
+        let decompress = this.bzip2.isPayload(this.inputText.value);
 
         this.operationButton.disabled = !hasInput;
         this.operationButton.textContent = decompress ? 'DECOMPRESS' : 'COMPRESS';
@@ -188,21 +189,21 @@ class Bzip2App {
     }
 
     runOperation() {
-        let text = this.input.value;
+        let text = this.inputText.value;
         let decompress = this.bzip2.isPayload(text);
 
         this.operationButton.disabled = true;
         this.operationButton.setAttribute('aria-busy', 'true');
         this.operationButton.textContent = decompress ? 'DECOMPRESSING...' : 'COMPRESSING...';
 
-        this.operationTimer = window.setTimeout(() => {
+        window.setTimeout(() => {
             try {
-                this.output.value = decompress ? this.bzip2.decompress(text) : this.bzip2.compress(text);
+                this.outputText.value = decompress ? this.bzip2.decompress(text) : this.bzip2.compress(text);
                 this.status.textContent = decompress ? 'Decompression complete.' : 'Compression complete.';
             }
             catch (error) {
-                this.output.value = error instanceof Error ? error.message : 'Operation failed.';
-                this.status.textContent = 'Operation failed: ' + this.output.value;
+                this.outputText.value = error instanceof Error ? error.message : 'Operation failed.';
+                this.status.textContent = 'Operation failed: ' + this.outputText.value;
             }
             finally {
                 this.operationButton.removeAttribute('aria-busy');
@@ -216,29 +217,19 @@ class Bzip2App {
         this.loader.hidden = this.reducedMotion.matches;
 
         if (!this.reducedMotion.matches) {
-            this.loaderTimer = window.setTimeout(() => {
+            window.setTimeout(() => {
                 this.loader.classList.add('is-hidden');
             }, 2000);
         }
     }
 
     startCountdown() {
-        let update = () => {
+        window.setInterval(() => {
             let value = parseInt(this.countdown.textContent, 2) - 1;
             this.countdown.textContent = (
                 value < 0 ? '1111111111111111111' : value.toString(2).padStart(19, '0')
             );
-            this.countdownFrame = window.requestAnimationFrame(update);
-        };
-
-        this.countdownFrame = window.requestAnimationFrame(update);
-    }
-
-    destroy() {
-        this.controller.abort();
-        window.clearTimeout(this.loaderTimer);
-        window.clearTimeout(this.operationTimer);
-        window.cancelAnimationFrame(this.countdownFrame);
+        }, 100);
     }
 }
 

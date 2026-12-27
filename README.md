@@ -1,5 +1,5 @@
 ﻿# Technologies
-HTML5, CSS3, JavaScript, jQuery 4.1.0, Bootstrap 5.3.9, LESS 4.9.1
+HTML5, CSS3, JavaScript, Bootstrap 5.3.9, LESS 4.9.1
 
 Compile the LESS source with:
 
