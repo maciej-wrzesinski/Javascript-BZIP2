@@ -1,4 +1,7 @@
-﻿# Technologies
+﻿# Disclaimer
+I did not write the original bzip2/libbzip2 software and this implementation is not the original bzip2/libbzip2 software that Julian Seward wrote in 6 September 2010
+
+# Technologies
 HTML5, CSS3, JavaScript, Bootstrap 5.3.9, LESS 4.9.1
 
 Compile the LESS source with:
